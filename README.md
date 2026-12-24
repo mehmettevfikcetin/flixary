@@ -1,320 +1,78 @@
-# 🎬 Flixary
+# Flixary
 
-<div align="center">
+Film ve dizi günlüğü: ne izledin, nerede kaldın, sırada ne var. Canlı sürüm: [flixary.vercel.app](https://flixary.vercel.app)
 
-[![Live Demo](https://img.shields.io/badge/demo-live-success?style=for-the-badge)](https://flixary.vercel.app)
-[![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
-[![React](https://img.shields.io/badge/React-18.3-61dafb?style=for-the-badge&logo=react)](https://reactjs.org/)
-[![Firebase](https://img.shields.io/badge/Firebase-10.14-orange?style=for-the-badge&logo=firebase)](https://firebase.google.com/)
-[![Vite](https://img.shields.io/badge/Vite-5.4-646cff?style=for-the-badge&logo=vite)](https://vitejs.dev/)
+[English summary](#english)
 
-**[English](#english)** | **[Türkçe](#türkçe)**
+## Neler yapar?
 
-</div>
+- **Arşiv:** Filmleri ve dizileri beş durumla kaydeder; puan, tarih, not ve favori ekler.
+- **Bölüm takibi:** Sezon sezon bölüm işaretler, sıradaki bölümü ana sayfada gösterir.
+- **Takvim:** Arşivindeki dizilerin yeni bölümlerini ve beklediğin filmlerin vizyon tarihlerini sıralar.
+- **Ne izlesem?:** İzleyeceklerinden ya da yeni yapımlardan tür ve süreye göre seçim yapar.
+- **Keşif:** Platform, tür, yıl, puan ve dile göre süzer. Filtreler adres çubuğunda durur, bağlantı olarak paylaşılabilir.
+- **Nerede izlenir:** Yapımın Türkiye'de hangi platformda olduğunu gösterir (JustWatch verisi).
+- **Listeler ve topluluk:** Özel listeler paylaşılır ve kopyalanır; iki kişinin zevk uyumu hesaplanır.
+- **İstatistik ve yıl özeti:** İzleme dökümünü çıkarır, paylaşılabilir bir yıl görseli üretir.
+- **Gizlilik:** Arşiv tamamen gizlenebilir. Notları yalnızca sahibi okur. Veriler CSV ve JSON olarak indirilir.
 
----
+Telefona uygulama olarak yüklenebilir. Koyu ve açık tema vardır.
+
+## Kurulum
+
+Node.js 20.19 ya da üstü gerekir.
+
+```bash
+git clone https://github.com/mehmettevfikcetin/flixary.git
+cd flixary
+npm install
+```
+
+Kök klasörde `.env` dosyası oluştur:
+
+```env
+VITE_TMDB_API_KEY=
+VITE_FIREBASE_API_KEY=
+VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_STORAGE_BUCKET=
+VITE_FIREBASE_MESSAGING_SENDER_ID=
+VITE_FIREBASE_APP_ID=
+```
+
+TMDB anahtarı [TMDB ayarlarından](https://www.themoviedb.org/settings/api), diğerleri Firebase konsolundaki proje ayarlarından alınır.
+
+| Komut | Ne yapar |
+| --- | --- |
+| `npm run dev` | `.env` dosyasındaki Firebase projesiyle çalışır |
+| `npm run emulators` | Yerel Firebase'i başlatır (Java 11 ya da üstü gerekir) |
+| `npm run seed` | Yerel Firebase'i deneme verisiyle doldurur |
+| `npm run dev:test` | Siteyi yerel Firebase ile açar, canlı veriye dokunmaz |
+| `npm test` | Birim testleri |
+| `npm run test:rules` | Firestore güvenlik kuralı testleri |
+| `npm run lint` | Kod denetimi |
+| `npm run build` | Yayın derlemesi |
+
+## Yapı
+
+```
+firestore.rules     Veritabanı erişim kuralları
+src/lib             Arayüzden bağımsız mantık, TMDB ve Firestore erişimi
+src/state           Oturum, arşiv ve ortak pencereler
+src/components      Ortak parçalar
+src/pages           Sayfalar
+src/styles          Renk, yazı ve yerleşim
+tests               Birim ve güvenlik kuralı testleri
+```
+
+React 19, Vite 7, React Router 7, Firebase 13 (Authentication, Firestore) ve TMDB API v3 kullanır. `main` dalına gönderilen kod Vercel'de yayınlanır. `firestore.rules` dosyası kendiliğinden yayınlanmaz; Firebase konsolundan ya da `firebase deploy --only firestore:rules` ile ayrıca yayınlanır.
 
 ## English
 
-### 📖 About
+Flixary is a film and TV diary with a Turkish interface: track status, episodes, ratings and dates, see upcoming episodes in a calendar, find where a title streams in Türkiye, build shareable lists and compare taste with friends. Built with React, Vite, Firebase and the TMDB API. Setup is the same as above: `npm install`, fill in `.env`, then `npm run dev`. Use `npm run emulators`, `npm run seed` and `npm run dev:test` to work against a local Firebase.
 
-**Flixary** is a modern web application for tracking movies and TV series. Built with React and powered by TMDB API, it helps you organize your watchlist, discover new content, and connect with other movie enthusiasts.
+## Lisans ve kaynaklar
 
-### ✨ Features
+[MIT](LICENSE). Geliştiren: [Mehmet Tevfik Çetin](https://github.com/mehmettevfikcetin).
 
-- 🔍 **Smart Search** - Search movies and TV shows with advanced filters
-- 📋 **Custom Lists** - Create and manage personalized watchlists
-- ⭐ **Rating System** - Rate and review your watched content
-- 📊 **Watch Status** - Track your progress (Watching, Completed, Planned, On Hold, Dropped)
-- 🌐 **Multi-language Support** - English titles for anime and Asian content
-- 👥 **Social Features** - Follow users and explore their lists
-- 🎯 **Smart Recommendations** - Discover similar content based on your preferences
-- 📱 **Responsive Design** - Optimized for all devices
-
-### 🛠️ Tech Stack
-
-**Frontend:**
-- React 18.3
-- Vite 5.4
-- React Router DOM 6.28
-- Axios
-
-**Backend:**
-- Firebase Authentication
-- Cloud Firestore
-- Firebase Hosting
-
-**APIs:**
-- TMDB API v3
-
-**Styling:**
-- Custom CSS with CSS Variables
-- React Icons
-
-**Deployment:**
-- Vercel
-
-### 🚀 Getting Started
-
-#### Prerequisites
-
-- Node.js 16+ and npm
-- Firebase account
-- TMDB API key
-
-#### Installation
-
-1. Clone the repository:
-```bash
-git clone https://github.com/mehmettevfikcetin/flixary.git
-cd flixary
-```
-
-2. Install dependencies:
-```bash
-npm install
-```
-
-3. Create `.env` file in the root directory:
-```env
-VITE_TMDB_API_KEY=your_tmdb_api_key
-VITE_FIREBASE_API_KEY=your_firebase_api_key
-VITE_FIREBASE_AUTH_DOMAIN=your_auth_domain
-VITE_FIREBASE_PROJECT_ID=your_project_id
-VITE_FIREBASE_STORAGE_BUCKET=your_storage_bucket
-VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-VITE_FIREBASE_APP_ID=your_app_id
-```
-
-4. Get your TMDB API key:
-   - Sign up at [TMDB](https://www.themoviedb.org/)
-   - Go to Settings → API → Create → Developer
-   - Copy your API Key (v3 auth)
-
-5. Run development server:
-```bash
-npm run dev
-```
-
-6. Build for production:
-```bash
-npm run build
-```
-
-### 📂 Project Structure
-
-```
-flixary/
-├── public/
-│   ├── logo.png
-│   └── favicon.png
-├── src/
-│   ├── components/
-│   │   ├── AddToListModal.jsx
-│   │   ├── ConfirmModal.jsx
-│   │   ├── FilterBar.jsx
-│   │   ├── Footer.jsx
-│   │   ├── MediaCard.jsx
-│   │   ├── Navbar.jsx
-│   │   ├── RatingModal.jsx
-│   │   ├── StatsCard.jsx
-│   │   ├── StatusModal.jsx
-│   │   └── Toast.jsx
-│   ├── pages/
-│   │   ├── CustomListDetail.jsx
-│   │   ├── Discover.jsx
-│   │   ├── MediaDetail.jsx
-│   │   ├── Profile.jsx
-│   │   ├── Search.jsx
-│   │   ├── Settings.jsx
-│   │   └── UserSearch.jsx
-│   ├── utils/
-│   │   └── tmdbUtils.js
-│   ├── App.jsx
-│   ├── App.css
-│   ├── Home.jsx
-│   ├── Login.jsx
-│   ├── firebase.js
-│   ├── index.css
-│   └── main.jsx
-├── .gitignore
-├── eslint.config.js
-├── index.html
-├── package.json
-├── vercel.json
-└── vite.config.js
-```
-
-
-### 🌟 Key Features Explained
-
-#### Smart Title Selection
-The app intelligently selects titles based on language and character set:
-1. English title (from parallel TMDB API call)
-2. Original title (if Latin characters)
-3. Turkish title (if Latin characters)
-4. Fallback to any available title
-
-This ensures anime and Asian content displays English titles instead of Japanese/Korean characters.
-
-#### Social Features
-- Follow other users
-- View public watchlists
-- Discover what others are watching
-- Share custom lists
-
-### 📝 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-### 👨‍💻 Developer
-
-**Mehmet Tevfik Çetin**
-
-[![GitHub](https://img.shields.io/badge/GitHub-mehmettevfikcetin-181717?style=flat&logo=github)](https://github.com/mehmettevfikcetin)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-mehmettevfikcetin-0077b5?style=flat&logo=linkedin)](https://linkedin.com/in/mehmettevfikcetin)
-[![Twitter](https://img.shields.io/badge/Twitter-mehmettevfikcetin-1da1f2?style=flat&logo=twitter)](https://twitter.com/mehmettevfikcetin)
-
-### 🙏 Acknowledgments
-
-- [TMDB](https://www.themoviedb.org/) for the comprehensive movie and TV data API
-- [Firebase](https://firebase.google.com/) for backend services
-- [Vercel](https://vercel.com/) for hosting
-- [React Icons](https://react-icons.github.io/react-icons/) for beautiful icons
-
----
-
-## Türkçe
-
-### 📖 Hakkında
-
-**Flixary**, film ve dizi takibi için modern bir web uygulamasıdır. React ile geliştirilmiş ve TMDB API ile desteklenen uygulama, izleme listenizi düzenlemenize, yeni içerikler keşfetmenize ve diğer film tutkunlarıyla bağlantı kurmanıza yardımcı olur.
-
-### ✨ Özellikler
-
-- 🔍 **Akıllı Arama** - Gelişmiş filtrelerle film ve dizi arama
-- 📋 **Özel Listeler** - Kişiselleştirilmiş izleme listeleri oluşturma ve yönetme
-- ⭐ **Puanlama Sistemi** - İzlediğiniz içerikleri puanlama ve değerlendirme
-- 📊 **İzleme Durumu** - İlerlemenizi takip etme (İzleniyor, Tamamlandı, Planlandı, Beklemede, Bırakıldı)
-- 🌐 **Çoklu Dil Desteği** - Anime ve Asya içerikleri için İngilizce başlıklar
-- 👥 **Sosyal Özellikler** - Kullanıcıları takip etme ve listelerini keşfetme
-- 🎯 **Akıllı Öneriler** - Tercihlerinize göre benzer içerikler keşfetme
-- 📱 **Duyarlı Tasarım** - Tüm cihazlar için optimize edilmiş
-
-### 🛠️ Teknolojiler
-
-**Frontend:**
-- React 18.3
-- Vite 5.4
-- React Router DOM 6.28
-- Axios
-
-**Backend:**
-- Firebase Authentication
-- Cloud Firestore
-- Firebase Hosting
-
-**API'ler:**
-- TMDB API v3
-
-**Stil:**
-- CSS Variables ile Özel CSS
-- React Icons
-
-**Deployment:**
-- Vercel
-
-### 🚀 Başlangıç
-
-#### Gereksinimler
-
-- Node.js 16+ ve npm
-- Firebase hesabı
-- TMDB API anahtarı
-
-#### Kurulum
-
-1. Depoyu klonlayın:
-```bash
-git clone https://github.com/mehmettevfikcetin/flixary.git
-cd flixary
-```
-
-2. Bağımlılıkları yükleyin:
-```bash
-npm install
-```
-
-3. Kök dizinde `.env` dosyası oluşturun:
-```env
-VITE_TMDB_API_KEY=tmdb_api_anahtariniz
-VITE_FIREBASE_API_KEY=firebase_api_anahtariniz
-VITE_FIREBASE_AUTH_DOMAIN=auth_domain
-VITE_FIREBASE_PROJECT_ID=proje_id
-VITE_FIREBASE_STORAGE_BUCKET=storage_bucket
-VITE_FIREBASE_MESSAGING_SENDER_ID=sender_id
-VITE_FIREBASE_APP_ID=app_id
-```
-
-4. TMDB API anahtarınızı alın:
-   - [TMDB](https://www.themoviedb.org/) sitesine kayıt olun
-   - Ayarlar → API → Oluştur → Geliştirici
-   - API Key (v3 auth) anahtarınızı kopyalayın
-
-5. Geliştirme sunucusunu çalıştırın:
-```bash
-npm run dev
-```
-
-6. Production için build:
-```bash
-npm run build
-```
-
-### 🌟 Önemli Özellikler
-
-#### Akıllı Başlık Seçimi
-Uygulama, dil ve karakter setine göre başlıkları akıllıca seçer:
-1. İngilizce başlık (paralel TMDB API çağrısından)
-2. Orijinal başlık (Latin karakterler içeriyorsa)
-3. Türkçe başlık (Latin karakterler içeriyorsa)
-4. Mevcut herhangi bir başlığa geri dönüş
-
-Bu sayede anime ve Asya içerikleri Japonca/Korece karakterler yerine İngilizce başlıklarla görüntülenir.
-
-#### Sosyal Özellikler
-- Diğer kullanıcıları takip etme
-- Herkese açık izleme listelerini görüntüleme
-- Başkalarının ne izlediğini keşfetme
-- Özel listeleri paylaşma
-
-### 📝 Lisans
-
-Bu proje MIT Lisansı altında lisanslanmıştır - detaylar için [LICENSE](LICENSE) dosyasına bakın.
-
-### 👨‍💻 Geliştirici
-
-**Mehmet Tevfik Çetin**
-
-[![GitHub](https://img.shields.io/badge/GitHub-mehmettevfikcetin-181717?style=flat&logo=github)](https://github.com/mehmettevfikcetin)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-mehmettevfikcetin-0077b5?style=flat&logo=linkedin)](https://linkedin.com/in/mehmettevfikcetin)
-[![Twitter](https://img.shields.io/badge/Twitter-mehmettevfikcetin-1da1f2?style=flat&logo=twitter)](https://twitter.com/mehmettevfikcetin)
-
-### 🙏 Teşekkürler
-
-- Kapsamlı film ve dizi verisi API'si için [TMDB](https://www.themoviedb.org/)
-- Backend servisleri için [Firebase](https://firebase.google.com/)
-- Hosting için [Vercel](https://vercel.com/)
-- Güzel ikonlar için [React Icons](https://react-icons.github.io/react-icons/)
-
----
-
-<div align="center">
-
-**⭐ Projeyi beğendiyseniz yıldız vermeyi unutmayın!**
-
-**⭐ If you like this project, don't forget to give it a star!**
-
-Made with ❤️ by Mehmet Tevfik Çetin
-
-</div>
+Film ve dizi bilgileri [TMDB](https://www.themoviedb.org/)'den, platform bilgileri [JustWatch](https://www.justwatch.com/)'tan gelir. Bu ürün TMDB API'sini kullanır ancak TMDB tarafından onaylanmamış ya da sertifikalandırılmamıştır.
