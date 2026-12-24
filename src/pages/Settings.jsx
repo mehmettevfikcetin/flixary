@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { auth, db } from '../firebase';
 import { updateProfile } from 'firebase/auth';
-import { doc, getDoc, setDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, query, where, getDocs, deleteField, limit } from 'firebase/firestore';
 import { showToast } from '../components/Toast';
 import { FaUser, FaSave, FaArrowLeft, FaPalette, FaBell, FaShieldAlt, FaCheck, FaTimes, FaShare, FaCopy, FaDownload, FaDatabase } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
@@ -59,7 +59,7 @@ const Settings = () => {
     setUsernameStatus('checking');
     
     try {
-      const q = query(collection(db, "users"), where("username", "==", value.toLowerCase()));
+      const q = query(collection(db, "users"), where("username", "==", value.toLowerCase()), limit(1));
       const snapshot = await getDocs(q);
       
       if (snapshot.empty) {
@@ -111,7 +111,8 @@ const Settings = () => {
         displayName: displayName,
         username: username.toLowerCase().trim(),
         bio: bio,
-        email: user.email,
+        // Bu kayıt herkese açık; daha önce yazılmış e-posta da temizlenir.
+        email: deleteField(),
         photoURL: user.photoURL,
         updatedAt: new Date()
       }, { merge: true });

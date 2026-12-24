@@ -545,46 +545,28 @@ const UserSearch = () => {
     
     try {
       const usersRef = collection(db, "users");
-      const queryLower = searchQuery.toLowerCase().replace('@', '');
+      const queryLower = searchQuery.trim().toLowerCase().replace('@', '');
       const users = [];
       
-      // Önce username ile tam eşleşme ara
-      const usernameQuery = query(
+      // Ön ek sorguları: tüm koleksiyonu indirmeden kullanıcı adı ve isimde ara
+      const rawText = searchQuery.trim().replace('@', '');
+      const capitalized = rawText.charAt(0).toLocaleUpperCase('tr-TR') + rawText.slice(1);
+      const prefixQuery = (field, value) => getDocs(query(
         usersRef,
-        where("username", "==", queryLower)
-      );
-      const usernameSnapshot = await getDocs(usernameQuery);
-      
-      usernameSnapshot.forEach(doc => {
-        if (doc.id !== auth.currentUser?.uid) {
-          users.push({ id: doc.id, ...doc.data() });
-        }
-      });
-      
-      // Eğer username ile bulunamadıysa, displayName ile ara
-      if (users.length === 0) {
-        const allUsersSnapshot = await getDocs(usersRef);
-        
-        allUsersSnapshot.forEach(doc => {
-          const data = doc.data();
-          if (doc.id === auth.currentUser?.uid) return;
-          
-          const displayName = (data.displayName || '').toLowerCase();
-          const username = (data.username || '').toLowerCase();
-          const email = (data.email || '').toLowerCase();
-          
-          if (
-            displayName.includes(queryLower) || 
-            username.includes(queryLower) ||
-            email.split('@')[0].includes(queryLower)
-          ) {
-            // Duplicate kontrolü
-            if (!users.find(u => u.id === doc.id)) {
-              users.push({ id: doc.id, ...data });
-            }
-          }
-        });
-      }
+        where(field, ">=", value),
+        where(field, "<=", value + "\uf8ff"),
+        limit(10)
+      ));
+      const snapshots = await Promise.all([
+        prefixQuery("username", queryLower),
+        prefixQuery("displayName", rawText),
+        prefixQuery("displayName", capitalized)
+      ]);
+
+      snapshots.forEach(snapshot => snapshot.forEach(doc => {
+        if (doc.id === auth.currentUser?.uid || users.some(u => u.id === doc.id)) return;
+        users.push({ id: doc.id, ...doc.data() });
+      }));
       
       setSearchResults(users);
       
@@ -696,7 +678,7 @@ export const UserProfileByUsername = () => {
     const findUserByUsername = async () => {
       try {
         const usersRef = collection(db, "users");
-        const q = query(usersRef, where("username", "==", username.toLowerCase()));
+        const q = query(usersRef, where("username", "==", username.toLowerCase()), limit(1));
         const snapshot = await getDocs(q);
         
         if (snapshot.empty) {
