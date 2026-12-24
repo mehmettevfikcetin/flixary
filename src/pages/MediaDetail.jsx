@@ -521,6 +521,8 @@ const MediaDetail = () => {
         currentStatus={userEntry?.status}
         currentProgress={userEntry?.progress || 0}
         currentNotes={userEntry?.notes || ''}
+        currentStartDate={userEntry?.startDate || ''}
+        currentEndDate={userEntry?.endDate || ''}
         title={title}
         totalEpisodes={media.number_of_episodes}
         mediaType={mediaType}

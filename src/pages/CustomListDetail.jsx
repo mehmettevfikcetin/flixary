@@ -485,6 +485,8 @@ const CustomListDetail = () => {
         currentStatus={watchlistItem?.status}
         currentProgress={watchlistItem?.progress || 0}
         currentNotes={watchlistItem?.notes || ''}
+        currentStartDate={watchlistItem?.startDate || ''}
+        currentEndDate={watchlistItem?.endDate || ''}
         title={selectedItem?.title || ''}
         totalEpisodes={watchlistItem?.episodeCount}
         mediaType={watchlistItem?.mediaType || 'movie'}
