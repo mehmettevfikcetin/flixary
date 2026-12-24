@@ -1,20 +1,28 @@
 <!doctype html>
-<html lang="tr">
+<html lang="tr" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
-    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/favicon.png" />
-    <meta name="msapplication-TileImage" content="/favicon.png" />
-    <meta name="msapplication-TileColor" content="#0b1622" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Flixary - Film ve Dizi Takip Platformu" />
-    <meta name="theme-color" content="#0b1622" />
-    <title>Flixary - Film & Dizi Takip</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Flixary, film ve dizi günlüğün</title>
+    <meta name="description" content="İzlediğin film ve dizileri kaydet, bölüm bölüm nerede kaldığını gör, listeler yap, yeni bölümleri takvimden izle." />
+    <meta name="theme-color" content="#1f1f1f" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preconnect" href="https://api.themoviedb.org" crossorigin />
+    <link rel="preconnect" href="https://image.tmdb.org" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Flixary" />
+    <meta property="og:title" content="Flixary, film ve dizi günlüğün" />
+    <meta property="og:description" content="İzlediklerini kaydet, nerede kaldığını gör, listelerini paylaş." />
+    <meta property="og:image" content="https://flixary.vercel.app/og.png" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <div id="root"></div>
+    <noscript>Flixary’yi kullanmak için tarayıcında JavaScript’i açman gerekiyor.</noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

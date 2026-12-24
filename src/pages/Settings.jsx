@@ -1,433 +1,209 @@
-import React, { useState, useEffect } from 'react';
-import { auth, db } from '../firebase';
-import { updateProfile } from 'firebase/auth';
-import { doc, getDoc, setDoc, collection, query, where, getDocs, deleteField, limit } from 'firebase/firestore';
-import { showToast } from '../components/Toast';
-import { FaUser, FaSave, FaArrowLeft, FaPalette, FaBell, FaShieldAlt, FaCheck, FaTimes, FaShare, FaCopy, FaDownload, FaDatabase } from 'react-icons/fa';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { signOut, updateProfile } from 'firebase/auth';
+import { LuCheck, LuDownload, LuLogOut } from 'react-icons/lu';
+import { Avatar, LoadError, Loading, Segments } from '../components/Basics';
+import { auth } from '../firebase';
+import { download, toCsv, toJson } from '../lib/exportData';
+import { today } from '../lib/format';
+import { safeBanner } from '../lib/images';
+import { getTheme, setTheme, THEMES } from '../lib/theme';
+import { imageUrl } from '../lib/tmdb';
+import { showToast } from '../lib/toast';
+import { useAsync } from '../lib/useAsync';
+import { usePageTitle } from '../lib/usePage';
+import { fetchProfile, findByUsername, saveProfile } from '../lib/users';
+import { useAuth, useLibrary } from '../state/contexts';
 
-const Settings = () => {
-  const user = auth.currentUser;
-  const [displayName, setDisplayName] = useState(user?.displayName || '');
-  const [username, setUsername] = useState('');
-  const [bio, setBio] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState('profile');
-  const [usernameStatus, setUsernameStatus] = useState(null); // 'available', 'taken', 'checking', 'invalid'
-  const [originalUsername, setOriginalUsername] = useState('');
+const VALID = /^[a-z0-9_]{3,20}$/;
+const NAME_HINT = {
+  invalid: '3 ile 20 karakter arasında, küçük harf, rakam ve alt çizgi kullan.',
+  checking: 'Kontrol ediliyor',
+  taken: 'Bu kullanıcı adı alınmış.',
+  free: 'Bu kullanıcı adı boşta.',
+  failed: 'Şu an kontrol edilemedi. Bağlantını kontrol et.',
+};
 
+const useUsernameCheck = (username, original, uid) => {
+  const [result, setResult] = useState({ username: null, state: null });
+  const unchanged = !username || username === original;
+  const valid = VALID.test(username);
   useEffect(() => {
-    fetchUserSettings();
-  }, []);
-
-  const fetchUserSettings = async () => {
-    if (!user) return;
-    try {
-      const userDoc = await getDoc(doc(db, "users", user.uid));
-      if (userDoc.exists()) {
-        const data = userDoc.data();
-        setBio(data.bio || '');
-        if (data.displayName) setDisplayName(data.displayName);
-        if (data.username) {
-          setUsername(data.username);
-          setOriginalUsername(data.username);
-        }
-      }
-    } catch (error) {
-      console.error("Ayarlar yüklenemedi:", error);
-    }
-  };
-
-  // Username doğrulama ve kontrol
-  const validateUsername = (value) => {
-    // Sadece küçük harf, rakam ve alt çizgi
-    const regex = /^[a-z0-9_]{3,20}$/;
-    return regex.test(value);
-  };
-
-  const checkUsernameAvailability = async (value) => {
-    if (!value || value === originalUsername) {
-      setUsernameStatus(null);
-      return;
-    }
-
-    if (!validateUsername(value)) {
-      setUsernameStatus('invalid');
-      return;
-    }
-
-    setUsernameStatus('checking');
-    
-    try {
-      const q = query(collection(db, "users"), where("username", "==", value.toLowerCase()), limit(1));
-      const snapshot = await getDocs(q);
-      
-      if (snapshot.empty) {
-        setUsernameStatus('available');
-      } else {
-        setUsernameStatus('taken');
-      }
-    } catch (error) {
-      console.error("Username kontrol hatası:", error);
-      setUsernameStatus(null);
-    }
-  };
-
-  // Debounced username check
-  useEffect(() => {
+    if (unchanged || !valid) return undefined;
+    let active = true;
     const timer = setTimeout(() => {
-      if (username && username !== originalUsername) {
-        checkUsernameAvailability(username.toLowerCase());
-      }
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [username]);
-
-  const handleSaveProfile = async () => {
-    if (!user) return;
-    
-    // Username kontrolü
-    if (username && username !== originalUsername) {
-      if (!validateUsername(username.toLowerCase())) {
-        showToast("Kullanıcı adı geçersiz. 3-20 karakter, sadece küçük harf, rakam ve _ kullanın.", "error");
-        return;
-      }
-      if (usernameStatus === 'taken') {
-        showToast("Bu kullanıcı adı zaten alınmış", "error");
-        return;
-      }
-    }
-    
-    setLoading(true);
-    
-    try {
-      // Firebase Auth profilini güncelle
-      await updateProfile(user, {
-        displayName: displayName
-      });
-      
-      // Firestore'da kullanıcı bilgilerini kaydet
-      await setDoc(doc(db, "users", user.uid), {
-        displayName: displayName,
-        username: username.toLowerCase().trim(),
-        bio: bio,
-        // Bu kayıt herkese açık; daha önce yazılmış e-posta da temizlenir.
-        email: deleteField(),
-        photoURL: user.photoURL,
-        updatedAt: new Date()
-      }, { merge: true });
-      
-      setOriginalUsername(username.toLowerCase());
-      showToast("Profil güncellendi!", "success");
-    } catch (error) {
-      console.error("Güncelleme hatası:", error);
-      showToast("Güncelleme başarısız", "error");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const copyProfileLink = () => {
-    if (!username) {
-      showToast("Önce bir kullanıcı adı belirleyin", "warning");
-      return;
-    }
-    const link = `${window.location.origin}/u/${username}`;
-    navigator.clipboard.writeText(link);
-    showToast("Profil linki kopyalandı!", "success");
-  };
-
-  const tabs = [
-    { id: 'profile', label: 'Profil', icon: <FaUser /> },
-    { id: 'data', label: 'Verilerim', icon: <FaDatabase /> },
-    { id: 'appearance', label: 'Görünüm', icon: <FaPalette /> },
-    { id: 'privacy', label: 'Gizlilik', icon: <FaShieldAlt /> },
-  ];
-
-  // Liste export fonksiyonu
-  const exportUserData = async (format = 'json') => {
-    try {
-      showToast("Veriler hazırlanıyor...", "info");
-      
-      // Watchlist'i çek
-      const watchlistQuery = query(
-        collection(db, "watchlist"),
-        where("uid", "==", user.uid)
+      findByUsername(username).then(
+        (found) => active && setResult({ username, state: found && found.id !== uid ? 'taken' : 'free' }),
+        () => active && setResult({ username, state: 'failed' }),
       );
-      const watchlistSnapshot = await getDocs(watchlistQuery);
-      const watchlist = [];
-      watchlistSnapshot.forEach(doc => {
-        const data = doc.data();
-        watchlist.push({
-          title: data.title,
-          mediaType: data.mediaType,
-          status: data.status,
-          userRating: data.userRating,
-          tmdbId: data.tmdbId,
-          addedAt: data.createdAt?.toDate?.()?.toISOString() || null
-        });
-      });
+    }, 400);
+    return () => { active = false; clearTimeout(timer); };
+  }, [username, unchanged, valid, uid]);
+  if (unchanged) return null;
+  if (!valid) return 'invalid';
+  return result.username === username ? result.state : 'checking';
+};
 
-      // Özel listeleri çek
-      const customListsQuery = query(
-        collection(db, "customLists"),
-        where("uid", "==", user.uid)
-      );
-      const customListsSnapshot = await getDocs(customListsQuery);
-      const customLists = [];
-      customListsSnapshot.forEach(doc => {
-        const data = doc.data();
-        customLists.push({
-          name: data.name,
-          emoji: data.emoji,
-          itemCount: data.itemCount,
-          items: data.items?.map(i => ({ title: i.title, mediaType: i.mediaType })) || []
-        });
-      });
+const ProfileForm = ({ profile }) => {
+  const { user } = useAuth();
+  const { entries } = useLibrary();
+  const [saved, setSaved] = useState({
+    displayName: profile?.displayName ?? user.displayName ?? '',
+    username: profile?.username ?? '',
+    bio: profile?.bio ?? '',
+    bannerURL: safeBanner(profile?.bannerURL) ?? '',
+  });
+  const [form, setForm] = useState(saved);
+  const [saving, setSaving] = useState(false);
+  const check = useUsernameCheck(form.username, saved.username, user.uid);
+  const blocked = check && check !== 'free';
+  const dirty = Object.keys(form).some((k) => form[k] !== saved[k]);
+  const set = (patch) => setForm((f) => ({ ...f, ...patch }));
 
-      const exportData = {
-        exportDate: new Date().toISOString(),
-        user: {
-          displayName: user.displayName,
-          username: username
-        },
-        stats: {
-          totalItems: watchlist.length,
-          movies: watchlist.filter(i => i.mediaType === 'movie').length,
-          series: watchlist.filter(i => i.mediaType === 'tv').length,
-          customLists: customLists.length
-        },
-        watchlist,
-        customLists
-      };
+  const backdrops = [...entries]
+    .filter((e) => e.backdrop)
+    .sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || (b.userRating ?? 0) - (a.userRating ?? 0))
+    .slice(0, 12)
+    .map((e) => ({ url: imageUrl(e.backdrop, 'w1280'), thumb: imageUrl(e.backdrop, 'w300'), title: e.title }));
 
-      if (format === 'json') {
-        const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `flixary-export-${new Date().toISOString().split('T')[0]}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-      } else if (format === 'csv') {
-        // CSV formatı - sadece watchlist
-        const headers = ['Başlık', 'Tür', 'Durum', 'Puan', 'TMDB ID', 'Eklenme Tarihi'];
-        const statusLabels = { watching: 'İzleniyor', completed: 'Tamamlandı', planned: 'Planlandı', onhold: 'Beklemede', dropped: 'Bırakıldı' };
-        const rows = watchlist.map(item => [
-          `"${item.title}"`,
-          item.mediaType === 'movie' ? 'Film' : 'Dizi',
-          statusLabels[item.status] || item.status,
-          item.userRating || '-',
-          item.tmdbId,
-          item.addedAt ? new Date(item.addedAt).toLocaleDateString('tr-TR') : '-'
-        ]);
-        const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-        const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `flixary-watchlist-${new Date().toISOString().split('T')[0]}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
+  const submit = async (event) => {
+    event.preventDefault();
+    if (blocked || saving) return;
+    setSaving(true);
+    const next = { ...form, displayName: form.displayName.trim(), bio: form.bio.trim() };
+    try {
+      // Kontrol ile kayıt arasında başkası almış olabilir.
+      if (next.username && next.username !== saved.username) {
+        const found = await findByUsername(next.username);
+        if (found && found.id !== user.uid) throw new Error('taken');
       }
-
-      showToast("Veriler başarıyla indirildi!", "success");
+      await saveProfile(user.uid, { ...next, photoURL: user.photoURL ?? '' });
+      await updateProfile(user, { displayName: next.displayName });
+      setSaved(next);
+      setForm(next);
+      showToast('Profilin kaydedildi.');
     } catch (error) {
-      console.error("Export hatası:", error);
-      showToast("Export başarısız", "error");
+      console.error('Profil kaydedilemedi:', error);
+      showToast(error.message === 'taken' ? NAME_HINT.taken : 'Profil kaydedilemedi. Bağlantını kontrol edip tekrar dene.', 'error');
     }
+    setSaving(false);
   };
 
   return (
-    <div className="settings-page">
-      <div className="settings-header">
-        <Link to="/profile" className="back-btn">
-          <FaArrowLeft /> Geri
-        </Link>
-        <h1>⚙️ Ayarlar</h1>
+    <form onSubmit={submit}>
+      <div className="settings-identity">
+        <Avatar user={{ ...user, photoURL: user.photoURL, displayName: form.displayName }} size={72} />
+        <p className="hint">Profil fotoğrafın Google hesabından gelir.</p>
       </div>
-
-      <div className="settings-container">
-        {/* Sidebar */}
-        <div className="settings-sidebar">
-          {tabs.map(tab => (
-            <button
-              key={tab.id}
-              className={`settings-tab ${activeTab === tab.id ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              {tab.icon}
-              <span>{tab.label}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* Content */}
-        <div className="settings-content">
-          {activeTab === 'profile' && (
-            <div className="settings-section">
-              <h2>Profil Bilgileri</h2>
-              
-              <div className="profile-photo-section">
-                <img 
-                  src={user?.photoURL || 'https://via.placeholder.com/100'} 
-                  alt="Profil" 
-                  className="profile-photo-large"
-                />
-                <div className="photo-info">
-                  <p>Profil fotoğrafınız Google hesabınızdan alınmaktadır.</p>
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label>Görünen Ad</label>
-                <input
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Görünen adınız"
-                  maxLength={30}
-                />
-                <span className="char-count">{displayName.length}/30</span>
-              </div>
-
-              <div className="form-group">
-                <label>Kullanıcı Adı (Benzersiz)</label>
-                <div className="username-input-wrapper">
-                  <span className="username-prefix">@</span>
-                  <input
-                    type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
-                    placeholder="kullanici_adi"
-                    maxLength={20}
-                    className={usernameStatus ? `status-${usernameStatus}` : ''}
-                  />
-                  {usernameStatus && (
-                    <span className={`username-status ${usernameStatus}`}>
-                      {usernameStatus === 'checking' && '⏳'}
-                      {usernameStatus === 'available' && <FaCheck />}
-                      {usernameStatus === 'taken' && <FaTimes />}
-                      {usernameStatus === 'invalid' && <FaTimes />}
-                    </span>
-                  )}
-                </div>
-                <span className="helper-text">
-                  {usernameStatus === 'available' && '✓ Bu kullanıcı adı müsait'}
-                  {usernameStatus === 'taken' && '✗ Bu kullanıcı adı alınmış'}
-                  {usernameStatus === 'invalid' && '✗ 3-20 karakter, sadece küçük harf, rakam ve _'}
-                  {!usernameStatus && 'Profilinizi paylaşmak için benzersiz bir kullanıcı adı belirleyin'}
-                </span>
-              </div>
-
-              {username && originalUsername && (
-                <div className="share-profile-section">
-                  <label>Profil Linki</label>
-                  <div className="share-link-box">
-                    <span className="share-link">{window.location.origin}/u/{username}</span>
-                    <button className="btn-copy-link" onClick={copyProfileLink}>
-                      <FaCopy /> Kopyala
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div className="form-group">
-                <label>E-posta</label>
-                <input
-                  type="email"
-                  value={user?.email || ''}
-                  disabled
-                  className="disabled"
-                />
-                <span className="helper-text">E-posta değiştirilemez</span>
-              </div>
-
-              <div className="form-group">
-                <label>Hakkında</label>
-                <textarea
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  placeholder="Kendiniz hakkında bir şeyler yazın..."
-                  maxLength={200}
-                  rows={4}
-                />
-                <span className="char-count">{bio.length}/200</span>
-              </div>
-
-              <button 
-                className="save-btn"
-                onClick={handleSaveProfile}
-                disabled={loading}
-              >
-                {loading ? 'Kaydediliyor...' : <><FaSave /> Kaydet</>}
+      <div className="field">
+        <label htmlFor="set-name">Ad</label>
+        <input id="set-name" value={form.displayName} maxLength="60" required onChange={(e) => set({ displayName: e.target.value })} />
+      </div>
+      <div className="field">
+        <label htmlFor="set-username">Kullanıcı adı</label>
+        <input
+          id="set-username"
+          value={form.username}
+          maxLength="20"
+          autoCapitalize="none"
+          spellCheck="false"
+          aria-describedby="set-username-hint"
+          aria-invalid={check === 'invalid' || check === 'taken' || undefined}
+          onChange={(e) => set({ username: e.target.value.toLowerCase().trim() })}
+        />
+        <span id="set-username-hint" className={check === 'invalid' || check === 'taken' ? 'field-error' : 'hint'} role="status">
+          {check ? NAME_HINT[check] : `Profil adresin: ${location.host}/u/${form.username || 'kullanici_adin'}`}
+        </span>
+      </div>
+      <div className="field">
+        <label htmlFor="set-bio">Hakkında</label>
+        <textarea id="set-bio" rows="3" maxLength="300" value={form.bio} onChange={(e) => set({ bio: e.target.value })} />
+      </div>
+      {backdrops.length > 0 && (
+        <fieldset className="field">
+          <legend>Kapak görseli</legend>
+          <div className="banner-picker">
+            <button type="button" aria-pressed={!form.bannerURL} onClick={() => set({ bannerURL: '' })}>Kapaksız</button>
+            {backdrops.map((b) => (
+              <button key={b.url} type="button" aria-pressed={form.bannerURL === b.url} aria-label={b.title} title={b.title} onClick={() => set({ bannerURL: b.url })}>
+                <img src={b.thumb} alt="" loading="lazy" />
               </button>
-            </div>
-          )}
+            ))}
+          </div>
+          <span className="hint">Arşivindeki yapımlardan seçilir.</span>
+        </fieldset>
+      )}
+      <button type="submit" className="button button-primary" disabled={!dirty || blocked || saving}>
+        {saving ? 'Kaydediliyor' : 'Profili kaydet'}
+      </button>
+    </form>
+  );
+};
 
-          {activeTab === 'appearance' && (
-            <div className="settings-section">
-              <h2>Görünüm Ayarları</h2>
-              <div className="coming-soon">
-                <span>🎨</span>
-                <p>Tema ve görünüm ayarları yakında eklenecek!</p>
-              </div>
-            </div>
-          )}
+const Privacy = ({ profile }) => {
+  const { user } = useAuth();
+  const [hidden, setHidden] = useState(profile?.isPrivate === true);
+  const [saving, setSaving] = useState(false);
+  const toggle = async (next) => {
+    setSaving(true);
+    try {
+      await saveProfile(user.uid, {
+        isPrivate: next,
+        ...(profile ? {} : { displayName: user.displayName ?? '' }),
+      });
+      setHidden(next);
+      showToast(next ? 'Profilin artık gizli.' : 'Profilin herkese açık.');
+    } catch (error) {
+      console.error('Gizlilik değiştirilemedi:', error);
+      showToast('Gizlilik ayarı değiştirilemedi. Bağlantını kontrol edip tekrar dene.', 'error');
+    }
+    setSaving(false);
+  };
+  return (
+    <>
+      <label className="switch">
+        <input type="checkbox" checked={hidden} disabled={saving} onChange={(e) => toggle(e.target.checked)} />
+        <span>Arşivimi ve listelerimi yalnızca ben göreyim</span>
+      </label>
+      <p className="hint">Adın, fotoğrafın ve hakkında yazın görünmeye devam eder. Notların ve e-posta adresin bu ayardan bağımsız olarak hep gizlidir.</p>
+    </>
+  );
+};
 
-          {activeTab === 'data' && (
-            <div className="settings-section">
-              <h2>Verilerimi Dışa Aktar</h2>
-              <p className="section-description">
-                Tüm izleme listenizi ve özel listelerinizi bilgisayarınıza indirin.
-              </p>
-              
-              <div className="export-options">
-                <div className="export-card">
-                  <div className="export-icon">📄</div>
-                  <div className="export-info">
-                    <h4>JSON Formatı</h4>
-                    <p>Tüm verileriniz, özel listeler dahil. Yedekleme ve aktarım için ideal.</p>
-                  </div>
-                  <button className="export-btn" onClick={() => exportUserData('json')}>
-                    <FaDownload /> İndir
-                  </button>
-                </div>
-                
-                <div className="export-card">
-                  <div className="export-icon">📊</div>
-                  <div className="export-info">
-                    <h4>CSV Formatı</h4>
-                    <p>Excel ve tablolama programlarıyla uyumlu. Sadece ana liste.</p>
-                  </div>
-                  <button className="export-btn" onClick={() => exportUserData('csv')}>
-                    <FaDownload /> İndir
-                  </button>
-                </div>
-              </div>
-              
-              <div className="data-info-box">
-                <h4>📌 Bilgilendirme</h4>
-                <ul>
-                  <li>Verileriniz sadece sizin cihazınıza indirilir</li>
-                  <li>JSON formatı tüm detayları içerir</li>
-                  <li>CSV formatı Excel'de açılabilir</li>
-                </ul>
-              </div>
-            </div>
-          )}
+const Section = ({ title, children }) => (
+  <section className="settings-section"><h2>{title}</h2><div>{children}</div></section>
+);
 
-          {activeTab === 'privacy' && (
-            <div className="settings-section">
-              <h2>Gizlilik Ayarları</h2>
-              <div className="coming-soon">
-                <span>🔒</span>
-                <p>Gizlilik ayarları yakında eklenecek!</p>
-              </div>
-            </div>
-          )}
+const Settings = () => {
+  usePageTitle('Ayarlar');
+  const { user } = useAuth();
+  const { entries, lists, noteFor, ready } = useLibrary();
+  const [theme, choose] = useState(getTheme);
+  const { data, loading, error, retry } = useAsync(async () => ({ profile: await fetchProfile(user.uid) }), `settings:${user.uid}`);
+
+  if (error) return <LoadError what="Ayarlar" onRetry={retry} />;
+  if (loading || !ready) return <Loading />;
+  const stamp = today();
+
+  return (
+    <div className="page settings">
+      <h1>Ayarlar</h1>
+      <Section title="Profil"><ProfileForm profile={data.profile} /></Section>
+      <Section title="Görünüm">
+        <Segments label="Tema" options={THEMES} value={theme} onChange={(value) => { choose(value); setTheme(value); }} />
+        <p className="hint">{THEMES.find((t) => t.value === theme)?.hint}</p>
+      </Section>
+      <Section title="Gizlilik"><Privacy profile={data.profile} /></Section>
+      <Section title="Verilerin">
+        <p>{`Arşivinde ${entries.length} yapım, ${lists.length} özel liste var. Hepsini dilediğin zaman indirebilirsin.`}</p>
+        <div className="actions">
+          <button type="button" className="button" onClick={() => download(`flixary-${stamp}.csv`, toCsv(entries, noteFor), 'text/csv;charset=utf-8')}><LuDownload /> Excel için indir (CSV)</button>
+          <button type="button" className="button" onClick={() => download(`flixary-${stamp}.json`, toJson(entries, lists, noteFor), 'application/json')}><LuDownload /> Tam yedek indir (JSON)</button>
         </div>
-      </div>
+      </Section>
+      <Section title="Hesap">
+        <p><LuCheck aria-hidden="true" /> {user.email} ile giriş yaptın. Bu adresi yalnızca sen görürsün.</p>
+        <button type="button" className="button" onClick={() => signOut(auth)}><LuLogOut /> Çıkış yap</button>
+      </Section>
     </div>
   );
 };

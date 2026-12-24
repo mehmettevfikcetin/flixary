@@ -1,18 +1,22 @@
 {
-  "name": "izleme-listem",
+  "name": "flixary",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:test": "vite --mode emulator --port 5174",
+    "emulators": "npx firebase-tools@14 emulators:start --project demo-flixary --only auth,firestore",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "test": "vitest run tests/lib.test.js tests/library.test.js",
+    "test:rules": "npx firebase-tools@14 emulators:exec --project demo-flixary --only firestore \"vitest run tests/firestore.rules.test.js\"",
+    "preview": "vite preview",
+    "seed": "node scripts/seed-emulator.mjs"
   },
   "dependencies": {
     "@fontsource-variable/sofia-sans": "^5.3.1",
     "@fontsource-variable/sofia-sans-extra-condensed": "^5.3.1",
-    "axios": "^1.13.4",
     "firebase": "^13.5.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
@@ -21,6 +25,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@types/react": "^19.2.5",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
@@ -28,6 +33,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
-    "vite": "^7.2.4"
+    "vite": "^7.2.4",
+    "vitest": "^5.1.2"
   }
 }

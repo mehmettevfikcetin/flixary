@@ -1,0 +1,262 @@
+/* Arayüz nötr gridir; rengi filmler getirir (--fh ton, --fc doygunluk). */
+:root {
+  color-scheme: dark;
+  --ground: #1f1f1f;
+  --raised: #2d2d2d;
+  --raised-2: #3b3b3b;
+  --sunken: #171717;
+  --line: #474747;
+  --ink: #f4f4f4;
+  --ink-2: #b6b6b6;
+  --inverse: #f4f4f4;
+  --inverse-ink: #161616;
+  --danger: #ff8f86;
+  --watching: #5aa9f0;
+  --planned: #e5b93c;
+  --completed: #4cc38a;
+  --onhold: #f2994a;
+  --dropped: #eb6a6a;
+  --series-0: #a9a9a9;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+
+  --fh: 0;
+  --fc: 0;
+  --film: oklch(0.36 var(--fc) var(--fh));
+  --film-deep: oklch(0.25 calc(var(--fc) * 0.8) var(--fh));
+
+  --display: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  --text: 'Sofia Sans Variable', system-ui, sans-serif;
+  --gutter: clamp(16px, 3.2vw, 48px);
+  --wide: 1400px;
+  --side: max(var(--gutter), calc((100vw - var(--wide)) / 2));
+  --bar: 64px;
+  --tabs: 0px;
+  /* Logodaki eğik film deliği */
+  --hole: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='10' preserveAspectRatio='none' viewBox='0 0 26 10'%3E%3Cpath d='M7 0h13l-4 10H3z'/%3E%3C/svg%3E");
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --ground: #e9e9e9;
+  --raised: #fafafa;
+  --raised-2: #d9d9d9;
+  --sunken: #dcdcdc;
+  --line: #bdbdbd;
+  --ink: #161616;
+  --ink-2: #555;
+  --inverse: #161616;
+  --inverse-ink: #fafafa;
+  --danger: #b3261e;
+  --watching: #1c6fbd;
+  --planned: #97700a;
+  --completed: #1d7f50;
+  --onhold: #b8590c;
+  --dropped: #bd3434;
+  --series-0: #6f6f6f;
+  --series-1: #2a78d6;
+  --series-2: #c8501e;
+}
+
+/* Filmin rengine boyanan alanlar iki temada da koyu zemin, beyaz yazıdır. */
+.hero,
+.detail-top,
+.person-top,
+.list-top,
+.year-band,
+.reel-window,
+:root[data-flood='on'] .topbar {
+  color-scheme: dark;
+  /* Kendi rengini taşıyan alanlar için yeniden hesaplanır. */
+  --film: oklch(0.36 var(--fc) var(--fh));
+  --film-deep: oklch(0.25 calc(var(--fc) * 0.8) var(--fh));
+  --ink: #fff;
+  --ink-2: oklch(0.87 calc(var(--fc) * 0.3) var(--fh));
+  --line: rgb(255 255 255 / 0.28);
+  --raised: rgb(255 255 255 / 0.13);
+  --raised-2: rgb(255 255 255 / 0.22);
+  --inverse: #fff;
+  --inverse-ink: #161616;
+  --watching: #8cc6ff;
+  --planned: #f4cf62;
+  --completed: #74dcaa;
+  --onhold: #ffb877;
+  --dropped: #ff9d9d;
+  color: var(--ink);
+  background-color: var(--film);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--bar) + 16px);
+  background: var(--ground);
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 1.0625rem/1.5 var(--text);
+  overflow-x: clip;
+}
+
+#root {
+  display: contents;
+}
+
+main {
+  flex: 1;
+  min-width: 0;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+
+h1 {
+  font: 800 clamp(2.75rem, 1.6rem + 4.6vw, 5.5rem) / 0.92 var(--display);
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+h1.long {
+  font-size: clamp(2.35rem, 1.5rem + 3.2vw, 4.25rem);
+}
+
+h2 {
+  font-size: 1.4375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+svg {
+  flex: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+main:focus {
+  outline: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.muted,
+.hint {
+  color: var(--ink-2);
+}
+
+.hint {
+  font-size: 0.9375rem;
+}
+
+.page {
+  padding: clamp(28px, 4vw, 52px) var(--side) 72px;
+}
+
+.page > * + .shelf,
+.page > .shelf + *,
+.page > section + section {
+  margin-top: clamp(44px, 5vw, 72px);
+}
+
+@media (max-width: 820px) {
+  :root {
+    --bar: 56px;
+    --tabs: calc(60px + env(safe-area-inset-bottom));
+  }
+
+  body {
+    padding-bottom: var(--tabs);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
