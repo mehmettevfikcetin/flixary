@@ -1,0 +1,101 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function owns(data) {
+      return signedIn() && data.uid == request.auth.uid;
+    }
+
+    // Kayıt sahibi değiştirilemez: aksi hâlde biri kendi kaydını
+    // başkasının listesine geçirebilir.
+    function keepsOwner() {
+      return request.resource.data.uid == resource.data.uid;
+    }
+
+    function profilePath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    // Profili olmayan ya da profilini gizlemeyen kullanıcıların listeleri açıktır.
+    function isPublicProfile(uid) {
+      return !exists(profilePath(uid))
+        || get(profilePath(uid)).data.get('isPrivate', false) != true;
+    }
+
+    // Herkese açık profil kartı. Gizli kalması gereken hiçbir şey buraya yazılmaz.
+    match /users/{userId} {
+      function validProfile() {
+        let data = request.resource.data;
+        return data.keys().hasOnly([
+            'displayName', 'searchName', 'username', 'bio', 'photoURL',
+            'bannerURL', 'isPrivate', 'createdAt', 'updatedAt'
+          ])
+          && data.get('displayName', '').size() <= 60
+          && data.get('bio', '').size() <= 300
+          && (data.get('username', '') == ''
+            || data.username.matches('^[a-z0-9_]{3,20}$'))
+          && data.get('isPrivate', false) is bool;
+      }
+
+      allow get: if true;
+      // Tüm kullanıcıların tek seferde indirilmesini engeller.
+      allow list: if request.query.limit != null && request.query.limit <= 20;
+      allow create, update: if signedIn()
+        && request.auth.uid == userId
+        && validProfile();
+      allow delete: if false;
+    }
+
+    match /watchlist/{entryId} {
+      // resource == null: eklemeden önce "zaten var mı" diye bakılabilsin.
+      allow get: if resource == null
+        || owns(resource.data)
+        || isPublicProfile(resource.data.uid);
+      allow list: if owns(resource.data) || isPublicProfile(resource.data.uid);
+      // Notlar kişiseldir ve watchlistNotes içinde durur.
+      allow create: if owns(request.resource.data)
+        && !('notes' in request.resource.data);
+      allow update: if owns(resource.data)
+        && keepsOwner()
+        && !('notes' in request.resource.data);
+      allow delete: if owns(resource.data);
+    }
+
+    // Yalnızca sahibinin görebildiği notlar. Belge kimliği, ait olduğu
+    // watchlist kaydının kimliğiyle aynıdır.
+    match /watchlistNotes/{entryId} {
+      allow read: if owns(resource.data);
+      allow create: if owns(request.resource.data)
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 2000;
+      allow update: if owns(resource.data)
+        && keepsOwner()
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 2000;
+      allow delete: if owns(resource.data);
+    }
+
+    match /customLists/{listId} {
+      allow read: if owns(resource.data) || isPublicProfile(resource.data.uid);
+      allow create: if owns(request.resource.data);
+      allow update: if owns(resource.data) && keepsOwner();
+      allow delete: if owns(resource.data);
+    }
+
+    match /follows/{followId} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.followerId == request.auth.uid
+        && request.resource.data.followingId is string
+        && request.resource.data.followingId != request.auth.uid
+        && followId == request.auth.uid + '_' + request.resource.data.followingId;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.followerId == request.auth.uid;
+    }
+  }
+}
