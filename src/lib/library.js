@@ -100,6 +100,21 @@ export const episodesBefore = (seasonNumber, seasons) =>
     .filter((s) => s.season_number < seasonNumber)
     .reduce((sum, s) => sum + s.episode_count, 0);
 
+/**
+ * İki kişinin birlikte izleyebileceği yapımlar. Önce ikisinin de planladıkları;
+ * hiç yoksa birinin planlayıp ikisinin de henüz izlemedikleri.
+ */
+export const sharedPlans = (mine, theirs) => {
+  const key = (e) => `${e.mediaType}:${e.tmdbId}`;
+  const index = (entries) => new Map(entries.map((e) => [key(e), e.status]));
+  const [ours, others] = [index(mine), index(theirs)];
+  const planned = [...new Map([...mine, ...theirs].filter((e) => e.status === 'planned').map((e) => [key(e), e])).values()];
+  const both = planned.filter((e) => ours.get(key(e)) === 'planned' && others.get(key(e)) === 'planned');
+  if (both.length) return { shared: true, items: both };
+  const open = (status) => status === undefined || status === 'planned';
+  return { shared: false, items: planned.filter((e) => open(ours.get(key(e))) && open(others.get(key(e)))) };
+};
+
 /* Özel listeler */
 
 export const listItem = (title, addedAt) => ({

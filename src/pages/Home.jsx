@@ -1,18 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LuCheck, LuPlus } from 'react-icons/lu';
+import { LuCheck } from 'react-icons/lu';
 import { LoadError, Loading, Perforations, Poster } from '../components/Basics';
+import { Hero } from '../components/Hero';
 import { Shelf, TitleCard } from '../components/Titles';
 import { formatDay, formatScore, relativeDay, toDate, today } from '../lib/format';
-import { genreName } from '../lib/genres';
 import { locateEpisode, toTitle } from '../lib/library';
-import { statusLabel } from '../lib/statuses';
 import { fetchTitles, imageUrl, tmdb } from '../lib/tmdb';
 import { fetchUpcoming, upcomingKey } from '../lib/upcoming';
 import { useAsync } from '../lib/useAsync';
-import { useFilmColor } from '../lib/useFilmColor';
-import { useFlood, usePageTitle } from '../lib/usePage';
-import { useAuth, useLibrary, useUi } from '../state/contexts';
+import { usePageTitle } from '../lib/usePage';
+import { useAuth, useLibrary } from '../state/contexts';
 
 const interleave = (a, b) => a.flatMap((item, i) => (b[i] ? [item, b[i]] : [item]));
 
@@ -27,63 +25,6 @@ const loadTrends = async (signal) => {
     movies: movies.items,
     series: series.items,
   };
-};
-
-const Hero = ({ items }) => {
-  const [index, setIndex] = useState(0);
-  const { find } = useLibrary();
-  const { editEntry } = useUi();
-  const film = items[index];
-  const color = useFilmColor(film.poster);
-  useFlood(color);
-  const entry = find(film.id, film.type);
-  const genres = film.genres.map(genreName).filter(Boolean).slice(0, 2);
-
-  return (
-    <section className="hero" aria-label="Bu hafta öne çıkanlar">
-      <div className="hero-main">
-        <div className="hero-text">
-          <h1>{film.title}</h1>
-          <p className="meta">
-            <span>{film.type === 'tv' ? 'Dizi' : 'Film'}</span>
-            <span>{film.year}</span>
-            {film.rating > 0 && <span>{formatScore(film.rating)} puan</span>}
-            {genres.length > 0 && <span>{genres.join(', ')}</span>}
-          </p>
-          {film.overview && <p className="hero-overview">{film.overview}</p>}
-          <div className="actions">
-            <button type="button" className="button button-primary" onClick={() => editEntry(film)}>
-              {entry ? <><LuCheck /> {statusLabel(entry.status)}</> : <><LuPlus /> Listeye ekle</>}
-            </button>
-            <Link className="button button-outline" to={`/${film.type}/${film.id}`}>Ayrıntılar</Link>
-          </div>
-        </div>
-        <Link className="hero-still" to={`/${film.type}/${film.id}`} tabIndex={-1} aria-hidden="true">
-          <img
-            key={film.backdrop}
-            src={imageUrl(film.backdrop, 'w1280')}
-            srcSet={`${imageUrl(film.backdrop, 'w780')} 780w, ${imageUrl(film.backdrop, 'w1280')} 1280w`}
-            sizes="(max-width: 900px) 100vw, 58vw"
-            alt=""
-            fetchPriority="high"
-          />
-        </Link>
-      </div>
-      <div className="filmstrip">
-        {items.map((item, i) => (
-          <button
-            key={`${item.type}${item.id}`}
-            type="button"
-            aria-pressed={i === index}
-            aria-label={item.title}
-            onClick={() => setIndex(i)}
-          >
-            <img src={imageUrl(item.backdrop, 'w300')} alt="" loading="lazy" />
-          </button>
-        ))}
-      </div>
-    </section>
-  );
 };
 
 const ContinueCard = ({ entry }) => {

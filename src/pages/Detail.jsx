@@ -1,10 +1,15 @@
 import { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
-import { LuCheck, LuListPlus, LuPlay, LuPlus, LuShare2 } from 'react-icons/lu';
+import { LuCheck, LuGrid3X3, LuListPlus, LuPlay, LuPlus, LuShare2 } from 'react-icons/lu';
 import { LoadError, Loading, Notice, Perforations, Poster } from '../components/Basics';
 import { EpisodeTracker } from '../components/EpisodeTracker';
+import { Expandable } from '../components/Expandable';
 import { Shelf, TitleCard } from '../components/Titles';
-import { formatDay, formatRating, formatRuntime, formatScore } from '../lib/format';
+import { formatDay, formatNumber, formatRating, formatRuntime, formatScore } from '../lib/format';
+import { glideToElement } from '../lib/glide';
+import { fetchImdb, imdbUrl } from '../lib/imdb';
+import { regularSeasons } from '../lib/library';
 import { statusLabel } from '../lib/statuses';
 import { showToast } from '../lib/toast';
 import { fetchDetail, imageUrl } from '../lib/tmdb';
@@ -104,20 +109,46 @@ const watchedWhen = ({ startDate, endDate }) => {
 };
 
 const EntrySummary = ({ entry, film }) => {
-  const { editEntry } = useUi();
   const { noteFor } = useLibrary();
   const note = noteFor(entry);
+  const started = film.type === 'tv' && entry.status !== 'planned';
+  if (!entry.userRating && !started && !entry.startDate && !entry.endDate && !note) return null;
   return (
     <div className="my-entry">
-      <button type="button" className="button button-primary" onClick={() => editEntry(film)}>
-        <LuCheck /> {statusLabel(entry.status)}
-      </button>
       {entry.userRating > 0 && <span className="my-rating"><strong>{formatRating(entry.userRating)}</strong> puan verdin</span>}
-      {film.type === 'tv' && entry.status !== 'planned' && (
+      {started && (
         <Perforations value={entry.progress ?? 0} max={film.episodeCount} />
       )}
       {(entry.startDate || entry.endDate) && <span>{watchedWhen(entry)}</span>}
       {note && <p className="my-note">{note}</p>}
+    </div>
+  );
+};
+
+/** TMDB ve IMDb puanları yan yana. IMDb puanı alınamazsa yerine bağlantısı kalır. */
+const Scores = ({ film, onEpisodes }) => {
+  const { data: imdb } = useAsync((signal) => fetchImdb(film.imdbId, signal), film.imdbId ? `imdb:${film.imdbId}` : null);
+  if (!film.rating && !film.imdbId) return null;
+  return (
+    <div className="scores">
+      {film.rating > 0 && (
+        <a className="score" href={`https://www.themoviedb.org/${film.type}/${film.id}`} target="_blank" rel="noreferrer">
+          <b className="score-source tmdb">TMDB</b>
+          <strong>{formatScore(film.rating)}</strong>
+          <span>{formatNumber(film.votes)} oy</span>
+        </a>
+      )}
+      {film.imdbId && (
+        <a className="score" href={imdbUrl(film.imdbId)} target="_blank" rel="noreferrer">
+          <b className="score-source imdb">IMDb</b>
+          {imdb ? <><strong>{formatScore(imdb.rating)}</strong><span>{formatNumber(imdb.votes)} oy</span></> : <span>Sayfasını aç</span>}
+        </a>
+      )}
+      {onEpisodes && (
+        <button type="button" className="score" onClick={onEpisodes}>
+          <LuGrid3X3 aria-hidden="true" /> <span>Bölüm bölüm puanlar</span>
+        </button>
+      )}
     </div>
   );
 };
@@ -127,6 +158,7 @@ const Detail = ({ type }) => {
   const { find } = useLibrary();
   const { editEntry, editLists } = useUi();
   const { data: film, error, retry } = useAsync((signal) => fetchDetail(type, id, signal), `${type}:${id}`);
+  const [view, setView] = useState('list');
   const color = useFilmColor(film?.poster);
   useFlood(film ? color : null);
   usePageTitle(film ? `${film.title}${film.year ? ` (${film.year})` : ''}` : '');
@@ -153,6 +185,11 @@ const Detail = ({ type }) => {
       film.networks[0],
     ];
   const discover = type === 'movie' ? '/movies' : '/series';
+  const hasEpisodes = film.type === 'tv' && regularSeasons(film.seasons).length > 0;
+  const openScores = () => {
+    flushSync(() => setView('scores'));
+    glideToElement(document.getElementById('bolumler'), 20);
+  };
 
   return (
     <article className="detail" style={filmStyle(color)}>
@@ -164,32 +201,33 @@ const Detail = ({ type }) => {
             {film.localTitle && film.localTitle !== film.title && <p className="local-title">{film.localTitle}</p>}
             <p className="meta">
               {facts.filter(Boolean).map((fact) => <span key={fact}>{fact}</span>)}
-              {film.rating > 0 && <span title={`${film.votes} oy`}><strong>{formatScore(film.rating)}</strong> TMDB puanı</span>}
             </p>
+            <Scores key={film.id} film={film} onEpisodes={hasEpisodes ? openScores : null} />
             <p className="genre-links">
               {film.genreNames.map((g) => <Link key={g.id} to={`${discover}?genres=${g.id}`}>{g.name}</Link>)}
             </p>
           </header>
           <div className="detail-text">
-            {entry ? <EntrySummary entry={entry} film={film} /> : (
-              <div className="actions">
-                <button type="button" className="button button-primary" onClick={() => editEntry(film)}><LuPlus /> Listeye ekle</button>
-              </div>
-            )}
-            <p className="overview" lang={film.overviewIsEnglish ? 'en' : undefined}>
-              {film.overview || 'Bu yapım için henüz özet girilmemiş.'}
-            </p>
-            {film.overviewIsEnglish && <p className="hint">Türkçe özet henüz yok, İngilizcesi gösteriliyor.</p>}
-            <div className="actions">
-              <button type="button" className="button button-outline" onClick={() => editLists(film)}><LuListPlus /> Özel listeler</button>
+            <div className="actions action-row">
+              <button type="button" className="button button-primary" onClick={() => editEntry(film)}>
+                {entry ? <><LuCheck /> {statusLabel(entry.status)}</> : <><LuPlus /> Listeye ekle</>}
+              </button>
+              <button type="button" className="button" onClick={() => editLists(film)}><LuListPlus /> Özel listeler</button>
               <button
                 type="button"
-                className="button button-outline"
+                className="button"
                 onClick={() => share({ title: film.title, url: location.href }, () => showToast('Bağlantı kopyalandı.'))}
               >
                 <LuShare2 /> Paylaş
               </button>
             </div>
+            {entry && <EntrySummary entry={entry} film={film} />}
+            <Expandable
+              key={film.id}
+              text={film.overview || 'Bu yapım için henüz özet girilmemiş.'}
+              lang={film.overviewIsEnglish ? 'en' : undefined}
+            />
+            {film.overviewIsEnglish && <p className="hint">Türkçe özet henüz yok, İngilizcesi gösteriliyor.</p>}
           </div>
           <div className="detail-side">
             <Still key={film.id} film={film} />
@@ -200,7 +238,7 @@ const Detail = ({ type }) => {
       </div>
 
       <div className="page">
-        {film.type === 'tv' && <EpisodeTracker key={film.id} show={film} entry={entry} />}
+        {film.type === 'tv' && <EpisodeTracker key={film.id} show={film} entry={entry} view={view} onView={setView} />}
         {film.cast.length > 0 && (
           <Shelf heading="Oyuncular" className="shelf-cast">
             {film.cast.map((p) => (

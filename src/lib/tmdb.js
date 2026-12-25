@@ -95,8 +95,8 @@ const uniqueProviders = (list = []) =>
 
 export const fetchDetail = async (type, id, signal) => {
   const extra = type === 'movie'
-    ? 'credits,videos,recommendations,similar,watch/providers,release_dates'
-    : 'aggregate_credits,videos,recommendations,similar,watch/providers,content_ratings';
+    ? 'credits,videos,recommendations,similar,watch/providers,external_ids'
+    : 'aggregate_credits,videos,recommendations,similar,watch/providers,external_ids';
   const [tr, en] = await Promise.all([
     tmdb(`/${type}/${id}`, { append_to_response: extra, include_video_language: 'tr,en,null' }, signal),
     tmdb(`/${type}/${id}`, { append_to_response: 'recommendations,similar', language: 'en-US' }, signal),
@@ -134,7 +134,7 @@ export const fetchDetail = async (type, id, signal) => {
     genreNames: tr.genres?.map((g) => ({ id: g.id, name: g.name })) ?? [],
     runtime: tr.runtime || null,
     status: tr.status,
-    homepage: tr.homepage || null,
+    imdbId: tr.external_ids?.imdb_id || tr.imdb_id || null,
     episodeCount: tr.number_of_episodes || null,
     seasonCount: tr.number_of_seasons || null,
     episodeRuntime: tr.episode_run_time?.[0] || tr.last_episode_to_air?.runtime || null,

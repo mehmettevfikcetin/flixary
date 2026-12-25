@@ -1,14 +1,17 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { LuCheck } from 'react-icons/lu';
 import { formatDay, formatRuntime, today } from '../lib/format';
 import { episodesBefore, locateEpisode, regularSeasons } from '../lib/library';
 import { fetchSeason } from '../lib/tmdb';
 import { useAsync } from '../lib/useAsync';
 import { useAuth, useLibrary, useUi } from '../state/contexts';
-import { LoadError, Loading, Perforations } from './Basics';
+import { LoadError, Loading, Perforations, Segments } from './Basics';
+
+const EpisodeGraph = lazy(() => import('./EpisodeGraph'));
+const VIEWS = [{ value: 'list', label: 'Bölüm listesi' }, { value: 'scores', label: 'Puan haritası' }];
 
 /** Bölümler sırayla izlenmiş sayılır; seçilen bölüm "buraya kadar izledim" demektir. */
-export const EpisodeTracker = ({ show, entry }) => {
+export const EpisodeTracker = ({ show, entry, view, onView }) => {
   const { user } = useAuth();
   const { add, setProgress } = useLibrary();
   const { editEntry } = useUi();
@@ -46,13 +49,15 @@ export const EpisodeTracker = ({ show, entry }) => {
   };
 
   return (
-    <section className="episodes">
+    <section className="episodes" id="bolumler">
       <header className="section-head">
         <h2>Bölümler</h2>
+        <Segments label="Görünüm" options={VIEWS} value={view} onChange={onView} />
         {entry && <span className="muted">{show.episodeCount ? `${show.episodeCount} bölümün ${watched} tanesini izledin` : `${watched} bölüm izledin`}</span>}
       </header>
-      {entry && <Perforations value={watched} max={show.episodeCount} />}
-      <div className="season-tabs" role="group" aria-label="Sezon">
+      {view === 'scores' && <Suspense fallback={<Loading />}><EpisodeGraph show={show} /></Suspense>}
+      {view === 'list' && entry && <Perforations value={watched} max={show.episodeCount} />}
+      {view === 'list' && <div className="season-tabs" role="group" aria-label="Sezon">
         {seasons.map((s) => {
           const done = watched >= episodesBefore(s.season_number, seasons) + s.episode_count;
           return (
@@ -61,10 +66,10 @@ export const EpisodeTracker = ({ show, entry }) => {
             </button>
           );
         })}
-      </div>
-      {error && <LoadError what="Bölümler" onRetry={retry} />}
-      {!data && !error && <Loading />}
-      {data && (
+      </div>}
+      {view === 'list' && error && <LoadError what="Bölümler" onRetry={retry} />}
+      {view === 'list' && !data && !error && <Loading />}
+      {view === 'list' && data && (
         <ol className="episode-list">
           {data.episodes.map((episode, i) => {
             const position = i + 1;

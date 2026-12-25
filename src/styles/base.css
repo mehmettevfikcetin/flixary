@@ -64,7 +64,7 @@
 .person-top,
 .list-top,
 .year-band,
-.reel-window,
+.pick-stage,
 :root[data-flood='on'] .topbar {
   color-scheme: dark;
   /* Kendi rengini taşıyan alanlar için yeniden hesaplanır. */
@@ -250,13 +250,14 @@ main:focus {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
+/* Cihaz ayarı ile Ayarlar sayfasındaki seçim lib/motion.js içinde birleşir.
+   .essential: süre bilgisi taşıyan ya da kullanıcının başlattığı hareketler. */
+:root[data-motion='off'] :is(*, *::before, *::after),
+:root[data-motion='calm'] :not(.essential, .essential *),
+:root[data-motion='calm'] :not(.essential, .essential *)::before,
+:root[data-motion='calm'] :not(.essential, .essential *)::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }

@@ -467,12 +467,13 @@ kbd {
 /* Alt bilgi */
 .footer {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 14px 48px;
-  padding: 36px var(--side) 40px;
+  justify-items: center;
+  gap: 16px;
+  padding: 44px var(--side) 48px;
   background: var(--sunken);
   color: var(--ink-2);
   font-size: 0.9375rem;
+  text-align: center;
 }
 
 .footer-brand {
@@ -486,7 +487,8 @@ kbd {
 .footer nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 22px;
+  justify-content: center;
+  gap: 4px 26px;
 }
 
 .footer nav a {
@@ -502,17 +504,22 @@ kbd {
 }
 
 .footer p {
-  grid-column: 2;
   max-width: 68ch;
+  text-wrap: balance;
+}
+
+.footer .attribution {
+  font-size: 0.875rem;
 }
 
 @media (max-width: 560px) {
   .footer {
-    grid-template-columns: 1fr;
+    justify-items: start;
+    text-align: left;
   }
 
-  .footer p {
-    grid-column: 1;
+  .footer nav {
+    justify-content: flex-start;
   }
 }
 
