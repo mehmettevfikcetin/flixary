@@ -1,12 +1,12 @@
 import { useId, useState } from 'react';
-import { LuHeart, LuMinus, LuPlus } from 'react-icons/lu';
+import { LuGlobe, LuHeart, LuLock, LuMinus, LuPlus } from 'react-icons/lu';
 import { formatRating, today } from '../lib/format';
 import { dateError, listHas } from '../lib/library';
 import { STATUSES } from '../lib/statuses';
 import { fetchEntryDetails } from '../lib/tmdb';
 import { useAsync } from '../lib/useAsync';
 import { useLibrary } from '../state/contexts';
-import { Loading, Poster } from './Basics';
+import { Loading, Poster, Segments } from './Basics';
 import { Dialog } from './Dialog';
 
 const RATING_WORDS = [
@@ -62,6 +62,47 @@ const DateField = ({ label, value, min, onChange, invalid, describedBy }) => {
   );
 };
 
+const VISIBILITY = [
+  { value: 'mine', label: <><LuLock aria-hidden="true" /> Yalnızca ben</> },
+  { value: 'all', label: <><LuGlobe aria-hidden="true" /> Herkes</> },
+];
+
+const NoteField = ({ form, set, hidden }) => (
+  <div className="field note-field">
+    <div className="note-head">
+      <label htmlFor="entry-note">Not</label>
+      {!hidden && (
+        <Segments
+          label="Notu kim görsün"
+          options={VISIBILITY}
+          value={form.notePublic ? 'all' : 'mine'}
+          onChange={(value) => set({ notePublic: value === 'all' })}
+        />
+      )}
+    </div>
+    <textarea
+      id="entry-note"
+      rows="3"
+      maxLength="1000"
+      value={form.note}
+      aria-describedby="entry-note-hint"
+      onChange={(e) => set({ note: e.target.value })}
+    />
+    <span className="hint" id="entry-note-hint">
+      {hidden && 'Profilin gizli olduğu için notlarını yalnızca sen görürsün.'}
+      {!hidden && (form.notePublic
+        ? 'Bu not arşivinde ve yapımın sayfasında herkese görünür.'
+        : 'Bu notu yalnızca sen görürsün.')}
+    </span>
+    {!hidden && form.notePublic && (
+      <label className="switch">
+        <input type="checkbox" checked={form.noteSpoiler} onChange={(e) => set({ noteSpoiler: e.target.checked })} />
+        <span>Sürprizi bozan bilgi içeriyor</span>
+      </label>
+    )}
+  </div>
+);
+
 const EntryForm = ({ title, entry, onClose }) => {
   const library = useLibrary();
   const [form, setForm] = useState(() => ({
@@ -72,6 +113,8 @@ const EntryForm = ({ title, entry, onClose }) => {
     endDate: entry?.endDate || '',
     favorite: !!entry?.favorite,
     note: library.noteFor(entry),
+    notePublic: !!library.noteRecord(entry)?.isPublic,
+    noteSpoiler: !!library.noteRecord(entry)?.spoiler,
     listIds: library.lists.filter((l) => listHas(l, title.id, title.type)).map((l) => l.id),
   }));
   const [saving, setSaving] = useState(false);
@@ -91,6 +134,9 @@ const EntryForm = ({ title, entry, onClose }) => {
     status,
     ...(status === 'completed' && total ? { progress: total } : {}),
     ...(status === 'planned' && !entry ? { userRating: 0 } : {}),
+    // Durumu şimdi değişen kaydın tarihi bugündür; istenirse aşağıdan düzeltilir.
+    ...(entry && status === 'completed' && entry.status !== 'completed' && !form.endDate ? { endDate: today() } : {}),
+    ...(entry?.status === 'planned' && status === 'watching' && !form.startDate ? { startDate: today() } : {}),
   });
   const setProgress = (value) =>
     set({ progress: Math.max(0, Math.min(Number.isNaN(value) ? 0 : value, total ?? 9999)) });
@@ -200,18 +246,7 @@ const EntryForm = ({ title, entry, onClose }) => {
           </div>
         )}
 
-        <div className="field">
-          <label htmlFor="entry-note">Not</label>
-          <textarea
-            id="entry-note"
-            rows="3"
-            maxLength="1000"
-            value={form.note}
-            aria-describedby="entry-note-hint"
-            onChange={(e) => set({ note: e.target.value })}
-          />
-          <span className="hint" id="entry-note-hint">Notlarını yalnızca sen görürsün.</span>
-        </div>
+        <NoteField form={form} set={set} hidden={!!library.profile?.isPrivate} />
 
         {library.lists.length > 0 && (
           <fieldset className="field list-checks">

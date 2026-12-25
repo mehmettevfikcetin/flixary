@@ -21,30 +21,63 @@ service cloud.firestore {
       return /databases/$(database)/documents/users/$(uid);
     }
 
+    function postPath(id) {
+      return /databases/$(database)/documents/posts/$(id);
+    }
+
+    function followPath(from, to) {
+      return /databases/$(database)/documents/follows/$(from + '_' + to);
+    }
+
     // Profili olmayan ya da profilini gizlemeyen kullanıcıların listeleri açıktır.
     function isPublicProfile(uid) {
       return !exists(profilePath(uid))
         || get(profilePath(uid)).data.get('isPrivate', false) != true;
     }
 
+    function changesOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    // Tek sorguda toptan indirmeyi engeller.
+    function smallPage(max) {
+      return request.query.limit != null && request.query.limit <= max;
+    }
+
     // Herkese açık profil kartı. Gizli kalması gereken hiçbir şey buraya yazılmaz.
     match /users/{userId} {
+      function validStyle(style) {
+        return style is map
+          && style.keys().hasOnly(['hue', 'scene', 'effect', 'frame', 'position'])
+          && (style.get('hue', null) == null || style.hue is number)
+          && style.get('scene', '') is string && style.get('scene', '').size() <= 20
+          && style.get('effect', '') is string && style.get('effect', '').size() <= 20
+          && style.get('frame', '') is string && style.get('frame', '').size() <= 20
+          && style.get('position', 50) is number;
+      }
+
       function validProfile() {
         let data = request.resource.data;
         return data.keys().hasOnly([
             'displayName', 'searchName', 'username', 'bio', 'photoURL',
-            'bannerURL', 'isPrivate', 'createdAt', 'updatedAt'
+            'bannerURL', 'isPrivate', 'createdAt', 'updatedAt',
+            'avatarURL', 'style', 'showcase', 'shareActivity'
           ])
           && data.get('displayName', '').size() <= 60
           && data.get('bio', '').size() <= 300
           && (data.get('username', '') == ''
             || data.username.matches('^[a-z0-9_]{3,20}$'))
-          && data.get('isPrivate', false) is bool;
+          && data.get('isPrivate', false) is bool
+          && data.get('shareActivity', true) is bool
+          && data.get('avatarURL', '') is string
+          && data.get('avatarURL', '').size() <= 600
+          && data.get('showcase', []) is list
+          && data.get('showcase', []).size() <= 6
+          && validStyle(data.get('style', {}));
       }
 
       allow get: if true;
-      // Tüm kullanıcıların tek seferde indirilmesini engeller.
-      allow list: if request.query.limit != null && request.query.limit <= 20;
+      allow list: if smallPage(20);
       allow create, update: if signedIn()
         && request.auth.uid == userId
         && validProfile();
@@ -57,7 +90,7 @@ service cloud.firestore {
         || owns(resource.data)
         || isPublicProfile(resource.data.uid);
       allow list: if owns(resource.data) || isPublicProfile(resource.data.uid);
-      // Notlar kişiseldir ve watchlistNotes içinde durur.
+      // Notlar burada durmaz; watchlistNotes içinde tutulur.
       allow create: if owns(request.resource.data)
         && !('notes' in request.resource.data);
       allow update: if owns(resource.data)
@@ -66,17 +99,27 @@ service cloud.firestore {
       allow delete: if owns(resource.data);
     }
 
-    // Yalnızca sahibinin görebildiği notlar. Belge kimliği, ait olduğu
-    // watchlist kaydının kimliğiyle aynıdır.
+    // Notlar özeldir; yalnızca sahibi "herkese açık" seçerse okunur. Belge
+    // kimliği, ait olduğu watchlist kaydının kimliğiyle aynıdır.
     match /watchlistNotes/{entryId} {
-      allow read: if owns(resource.data);
-      allow create: if owns(request.resource.data)
-        && request.resource.data.text is string
-        && request.resource.data.text.size() <= 2000;
-      allow update: if owns(resource.data)
-        && keepsOwner()
-        && request.resource.data.text is string
-        && request.resource.data.text.size() <= 2000;
+      function validNote() {
+        let data = request.resource.data;
+        return data.keys().hasOnly([
+            'uid', 'text', 'isPublic', 'spoiler', 'titleKey', 'title', 'rating', 'updatedAt'
+          ])
+          && data.text is string
+          && data.text.size() <= 2000
+          && data.get('isPublic', false) is bool
+          && data.get('spoiler', false) is bool
+          && data.get('titleKey', '') is string
+          && data.get('titleKey', '').size() <= 24
+          // Profili gizli olanın notu herkese açılamaz.
+          && (data.get('isPublic', false) == false || isPublicProfile(request.auth.uid));
+      }
+
+      allow read: if owns(resource.data) || resource.data.isPublic == true;
+      allow create: if owns(request.resource.data) && validNote();
+      allow update: if owns(resource.data) && keepsOwner() && validNote();
       allow delete: if owns(resource.data);
     }
 
@@ -96,6 +139,172 @@ service cloud.firestore {
         && followId == request.auth.uid + '_' + request.resource.data.followingId;
       allow update: if false;
       allow delete: if signedIn() && resource.data.followerId == request.auth.uid;
+    }
+
+    // Topluluk akışı. Kimlik, zamanın tersiyle başlar (9999999999999 - ms);
+    // böylece ada göre sıralanan her sorgu en yeniden eskiye gelir.
+    match /posts/{postId} {
+      function validPost() {
+        let data = request.resource.data;
+        return data.keys().hasOnly([
+            'uid', 'kind', 'text', 'spoiler', 'title', 'titleKey', 'action', 'rating',
+            'progress', 'topic', 'likedBy', 'replyCount', 'lastReplyId', 'createdAt', 'updatedAt'
+          ])
+          && data.kind in ['post', 'activity']
+          && data.text is string
+          && data.text.size() <= 1000
+          && (data.kind == 'activity' || data.text.size() > 0)
+          && data.spoiler is bool
+          && data.action in ['', 'planned', 'watching', 'progress', 'completed', 'rated']
+          && (data.rating == null || (data.rating is number && data.rating >= 0 && data.rating <= 10))
+          && (data.progress == null || (data.progress is list && data.progress.size() == 2))
+          && data.topic.matches('^(soru-[0-9]{1,5})?$')
+          && validTitle(data.title, data.titleKey);
+      }
+
+      function validTitle(title, key) {
+        return (title == null && key == '')
+          || (title.keys().hasOnly(['id', 'type', 'title', 'poster'])
+            && title.type in ['movie', 'tv']
+            && key == title.type + '_' + string(title.id)
+            && title.title is string
+            && title.title.size() <= 200
+            && (title.poster == null || title.poster.matches('^/[A-Za-z0-9._-]{1,80}$')));
+      }
+
+      // Kimlikteki zaman gerçek olmalı; kimse gönderisini hep en üstte tutamaz.
+      function timelyId() {
+        return postId.matches('^[0-9]{13}_[A-Za-z0-9]{8,16}$')
+          && math.abs(9999999999999 - int(postId.split('_')[0]) - request.time.toMillis()) < 10800000;
+      }
+
+      // Kişi beğeni listesine yalnızca kendini ekleyip çıkarabilir.
+      function togglesOwnLike() {
+        let before = resource.data.likedBy.toSet();
+        let after = request.resource.data.likedBy.toSet();
+        let me = [request.auth.uid].toSet();
+        return changesOnly(['likedBy'])
+          && request.resource.data.likedBy.size() == after.size()
+          && after.size() <= 5000
+          && ((after.difference(before) == me && before.difference(after).size() == 0)
+            || (before.difference(after) == me && after.difference(before).size() == 0));
+      }
+
+      function replyPath(id) {
+        return /databases/$(database)/documents/posts/$(postId)/replies/$(id);
+      }
+
+      // Yanıt sayısı yalnızca aynı işlemde bir yanıt eklenir ya da silinirse değişir.
+      function countsReply() {
+        let id = request.resource.data.lastReplyId;
+        let step = request.resource.data.replyCount - resource.data.replyCount;
+        return changesOnly(['replyCount', 'lastReplyId'])
+          && ((step == 1 && !exists(replyPath(id)) && existsAfter(replyPath(id)))
+            || (step == -1 && exists(replyPath(id)) && !existsAfter(replyPath(id))));
+      }
+
+      allow get: if true;
+      allow list: if smallPage(50);
+      allow create: if owns(request.resource.data)
+        && validPost()
+        && timelyId()
+        && request.resource.data.likedBy == []
+        && request.resource.data.replyCount == 0
+        && request.resource.data.lastReplyId == ''
+        && request.resource.data.createdAt == request.time
+        // Gizli profilin arşiv hareketi akışa düşmez.
+        && (request.resource.data.kind == 'post' || isPublicProfile(request.auth.uid));
+      allow update: if signedIn() && (
+        (owns(resource.data)
+          && changesOnly(['text', 'spoiler', 'rating', 'action', 'progress', 'updatedAt'])
+          && validPost())
+        || togglesOwnLike()
+        || countsReply());
+      allow delete: if owns(resource.data);
+
+      match /replies/{replyId} {
+        allow get: if true;
+        allow list: if smallPage(100);
+        allow create: if owns(request.resource.data)
+          && request.resource.data.keys().hasOnly(['uid', 'text', 'createdAt'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time
+          && getAfter(postPath(postId)).data.lastReplyId == replyId;
+        allow update: if false;
+        // Gönderinin sahibi, altındaki istemediği yanıtı da kaldırabilir.
+        allow delete: if signedIn()
+          && (resource.data.uid == request.auth.uid
+            || get(postPath(postId)).data.uid == request.auth.uid)
+          && (!existsAfter(postPath(postId))
+            || getAfter(postPath(postId)).data.lastReplyId == replyId);
+      }
+    }
+
+    // Bildirim kutusu. Gönderen, bildirdiği şeyi gerçekten yapmış olmalıdır;
+    // kimlik olaya bağlı olduğundan aynı şey için ikinci bildirim yazılamaz.
+    match /inbox/{uid}/items/{itemId} {
+      function validItem() {
+        let data = request.resource.data;
+        return data.keys().hasOnly([
+            'from', 'type', 'postId', 'replyId', 'title', 'text', 'read', 'createdAt'
+          ])
+          && data.from == request.auth.uid
+          && uid != request.auth.uid
+          && data.read == false
+          && data.createdAt == request.time
+          && data.text is string
+          && data.text.size() <= 200;
+      }
+
+      function trueLike(data) {
+        return data.type == 'like'
+          && itemId == 'like_' + data.postId + '_' + data.from
+          && getAfter(postPath(data.postId)).data.uid == uid
+          && data.from in getAfter(postPath(data.postId)).data.likedBy;
+      }
+
+      function trueReply(data) {
+        return data.type == 'reply'
+          && itemId == 'reply_' + data.replyId
+          && getAfter(postPath(data.postId)).data.uid == uid
+          && getAfter(/databases/$(database)/documents/posts/$(data.postId)/replies/$(data.replyId)).data.uid == data.from;
+      }
+
+      function trueFollow(data) {
+        return data.type == 'follow'
+          && itemId == 'follow_' + data.from
+          && existsAfter(followPath(data.from, uid));
+      }
+
+      // Öneri yalnızca gönderenin takipçisine gidebilir.
+      function trueRecommend(data) {
+        return data.type == 'recommend'
+          && data.title.keys().hasOnly(['id', 'type', 'title', 'poster'])
+          && data.title.title.size() <= 200
+          && itemId == 'recommend_' + data.from + '_' + data.title.type + '_' + string(data.title.id)
+          && exists(followPath(uid, data.from));
+      }
+
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && validItem() && (
+        trueLike(request.resource.data)
+        || trueReply(request.resource.data)
+        || trueFollow(request.resource.data)
+        || trueRecommend(request.resource.data));
+      allow update: if signedIn() && request.auth.uid == uid && changesOnly(['read']);
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Şikâyetler yalnızca Firebase konsolundan okunur.
+    match /reports/{reportId} {
+      allow read, update, delete: if false;
+      allow create: if owns(request.resource.data)
+        && request.resource.data.keys().hasOnly(['uid', 'postId', 'replyId', 'createdAt'])
+        && request.resource.data.postId is string
+        && request.resource.data.postId.size() <= 60
+        && reportId == request.auth.uid + '_' + request.resource.data.postId;
     }
   }
 }

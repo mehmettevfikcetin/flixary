@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { showToast } from '../lib/toast';
-import { findEntry, progressUpdate } from '../lib/library';
+import { activityFrom } from '../lib/activity';
+import { cancelActivity, queueActivity } from '../lib/community';
+import { findEntry, progressUpdate, toTitle } from '../lib/library';
 import * as store from '../lib/store';
+import { showToast } from '../lib/toast';
 import { LibraryContext, useAuth } from './contexts';
 
-const EMPTY = { uid: null, watchlist: null, customLists: null, watchlistNotes: null, failed: false };
+const EMPTY = { uid: null, watchlist: null, customLists: null, watchlistNotes: null, profile: null, failed: false };
 const NONE = [];
 
 export const LibraryProvider = ({ children }) => {
@@ -21,7 +23,7 @@ export const LibraryProvider = ({ children }) => {
       (name, value) => merge({ [name]: value }),
       (name, error) => {
         console.error(`${name} okunamadı:`, error);
-        merge({ [name]: NONE, ...(name === 'watchlist' ? { failed: true } : {}) });
+        merge({ [name]: name === 'profile' ? { id: uid } : NONE, ...(name === 'watchlist' ? { failed: true } : {}) });
       },
     );
   }, [uid]);
@@ -32,7 +34,7 @@ export const LibraryProvider = ({ children }) => {
   const ready = !!(mine.watchlist && mine.customLists && mine.watchlistNotes);
 
   const notes = useMemo(
-    () => Object.fromEntries((mine.watchlistNotes ?? NONE).map((n) => [n.id, n.text])),
+    () => Object.fromEntries((mine.watchlistNotes ?? NONE).map((n) => [n.id, n])),
     [mine.watchlistNotes],
   );
 
@@ -45,10 +47,19 @@ export const LibraryProvider = ({ children }) => {
     });
   }, [ready, mine.failed, uid, entries]);
 
+  const { profile } = mine;
+  const sharing = !!profile && !profile.isPrivate && profile.shareActivity !== false;
+
   const find = useCallback((id, type) => findEntry(entries, id, type), [entries]);
 
   const value = useMemo(() => {
     const context = { uid, entries, lists, notes };
+
+    /** Arşivdeki değişikliği takipçilerin akışına düşürür. */
+    const tell = (before, after, title) => {
+      const activity = sharing && activityFrom(before, after);
+      if (activity) queueActivity(uid, title, activity);
+    };
 
     /** İşlemi çalıştırır, sonucu bildirir; başarılıysa true döner. */
     const attempt = async (work, failure) => {
@@ -69,14 +80,18 @@ export const LibraryProvider = ({ children }) => {
 
     return {
       ...context,
+      profile,
       ready: ready || !uid,
       failed: mine.failed,
       find,
-      noteFor: (entry) => (entry ? notes[entry.docId] ?? entry.notes ?? '' : ''),
+      noteFor: (entry) => (entry ? notes[entry.docId]?.text ?? entry.notes ?? '' : ''),
+      /** Notun kendisi ve kime göründüğü. */
+      noteRecord: (entry) => (entry ? notes[entry.docId] ?? null : null),
 
       add: async (title, form) => {
         try {
-          await store.addEntry({ ...context, title, form });
+          const { entry } = await store.addEntry({ ...context, title, form });
+          tell(null, entry, title);
           showToast(`${title.title} listene eklendi.`);
           return true;
         } catch (error) {
@@ -91,12 +106,14 @@ export const LibraryProvider = ({ children }) => {
       },
 
       save: (entry, title, form, details) => attempt(async () => {
-        await store.saveEntry({ ...context, entry, title, form, details });
+        const update = await store.saveEntry({ ...context, entry, title, form, details });
+        tell(entry, { ...entry, ...update }, title);
         showToast('Değişiklikler kaydedildi.');
       }, 'Kaydedilemedi. Bağlantını kontrol edip tekrar dene.'),
 
       patch: (entry, fields, message) => attempt(async () => {
         await store.patchEntry(entry, fields);
+        tell(entry, { ...entry, ...fields }, toTitle(entry));
         if (message) showToast(message);
       }, 'Kaydedilemedi. Bağlantını kontrol edip tekrar dene.'),
 
@@ -112,10 +129,15 @@ export const LibraryProvider = ({ children }) => {
         const message = update.status === 'completed'
           ? `${entry.title} bitti, izlediklerine taşındı.`
           : `${entry.title}: ${update.progress} bölüm izlendi.`;
-        undoable(message, () => store.patchEntry(entry, before));
+        tell(entry, { ...entry, ...update }, toTitle(entry));
+        undoable(message, () => {
+          cancelActivity(uid, toTitle(entry));
+          return store.patchEntry(entry, before);
+        });
       }, 'İlerleme kaydedilemedi. Bağlantını kontrol edip tekrar dene.'),
 
       remove: (title) => attempt(async () => {
+        cancelActivity(uid, title);
         const undo = await store.removeTitle({ ...context, tmdbId: title.id, mediaType: title.type });
         undoable(`${title.title} listenden kaldırıldı.`, undo);
       }, 'Kaldırılamadı. Bağlantını kontrol edip tekrar dene.'),
@@ -150,7 +172,7 @@ export const LibraryProvider = ({ children }) => {
         undoable(`${title.title}, “${list.name}” listesinden çıkarıldı.`, await store.removeFromList(list, title.id, title.type));
       }, 'Listeden çıkarılamadı. Bağlantını kontrol edip tekrar dene.'),
     };
-  }, [uid, entries, lists, notes, ready, mine.failed, find]);
+  }, [uid, entries, lists, notes, profile, sharing, ready, mine.failed, find]);
 
   return <LibraryContext value={value}>{children}</LibraryContext>;
 };

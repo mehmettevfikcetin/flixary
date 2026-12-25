@@ -1364,3 +1364,35 @@ input[type='range']::-moz-range-thumb {
   height: 3px;
   background: var(--ink);
 }
+
+.note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.note-head label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.note-head .segments {
+  margin: 0;
+  padding: 0;
+}
+
+.note-head .segments button {
+  min-height: 36px;
+  padding: 0 11px;
+  font-size: 0.9375rem;
+}
+
+.my-note span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}

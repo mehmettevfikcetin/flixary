@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
-import { LuCheck, LuGrid3X3, LuListPlus, LuPlay, LuPlus, LuShare2 } from 'react-icons/lu';
+import { LuCheck, LuGlobe, LuGrid3X3, LuListPlus, LuLock, LuPlay, LuPlus, LuShare2 } from 'react-icons/lu';
 import { LoadError, Loading, Notice, Perforations, Poster } from '../components/Basics';
 import { EpisodeTracker } from '../components/EpisodeTracker';
 import { Expandable } from '../components/Expandable';
@@ -109,7 +109,7 @@ const watchedWhen = ({ startDate, endDate }) => {
 };
 
 const EntrySummary = ({ entry, film }) => {
-  const { noteFor } = useLibrary();
+  const { noteFor, noteRecord } = useLibrary();
   const note = noteFor(entry);
   const started = film.type === 'tv' && entry.status !== 'planned';
   if (!entry.userRating && !started && !entry.startDate && !entry.endDate && !note) return null;
@@ -120,7 +120,12 @@ const EntrySummary = ({ entry, film }) => {
         <Perforations value={entry.progress ?? 0} max={film.episodeCount} />
       )}
       {(entry.startDate || entry.endDate) && <span>{watchedWhen(entry)}</span>}
-      {note && <p className="my-note">{note}</p>}
+      {note && (
+        <p className="my-note">
+          {note}
+          <span>{noteRecord(entry)?.isPublic ? <><LuGlobe aria-hidden="true" /> Herkes görür</> : <><LuLock aria-hidden="true" /> Yalnızca sen görürsün</>}</span>
+        </p>
+      )}
     </div>
   );
 };

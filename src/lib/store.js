@@ -3,8 +3,9 @@ import {
   updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { db } from '../firebase';
+import { slimTitle, titleKey } from './activity';
 import {
-  buildEntry, entryFields, entryId, findEntries, listHas, listItem, withItem, withoutItem,
+  buildEntry, entryFields, entryId, findEntries, listHas, listItem, toTitle, withItem, withoutItem,
 } from './library';
 import { fetchEntryDetails } from './tmdb';
 
@@ -25,17 +26,37 @@ export const subscribeLibrary = (uid, onChange, onError) => {
   const stops = [
     listen('watchlist', (d) => ({ ...d.data(), docId: d.id })),
     listen('customLists', (d) => ({ ...d.data(), id: d.id })),
-    listen('watchlistNotes', (d) => ({ id: d.id, text: d.data().text })),
+    listen('watchlistNotes', (d) => ({ ...d.data(), id: d.id })),
+    onSnapshot(
+      doc(db, 'users', uid),
+      (snapshot) => onChange('profile', { ...snapshot.data(), id: uid, saved: snapshot.exists() }),
+      (error) => onError('profile', error),
+    ),
   ];
   return () => stops.forEach((stop) => stop());
 };
 
-/** exists: olmayan bir notu silmeye çalışmak kurallara takılır. */
-const writeNote = (writer, uid, id, text, exists = false) => {
-  const note = text?.trim();
-  if (note) writer.set(noteRef(id), { uid, text: note, updatedAt: new Date() });
-  else if (exists) writer.delete(noteRef(id));
+/**
+ * note: { text, isPublic, spoiler }. Yalnızca herkese açık notlara yapımın
+ * künyesi eklenir. exists: olmayan bir notu silmeye çalışmak kurallara takılır.
+ */
+const writeNote = (writer, uid, id, note, title, rating, exists = false) => {
+  const text = note?.text?.trim();
+  if (!text) {
+    if (exists) writer.delete(noteRef(id));
+    return;
+  }
+  writer.set(noteRef(id), {
+    uid,
+    text,
+    isPublic: !!note.isPublic,
+    ...(note.isPublic
+      ? { spoiler: !!note.spoiler, titleKey: titleKey(title), title: slimTitle(title), rating: rating || null }
+      : {}),
+    updatedAt: new Date(),
+  });
 };
+const noteOf = (form) => ({ text: form.note, isPublic: form.notePublic, spoiler: form.noteSpoiler });
 
 const syncLists = (writer, lists, title, listIds) => {
   if (!listIds) return;
@@ -69,10 +90,10 @@ export const addEntry = async ({ uid, entries, lists, title, form }) => {
   await runTransaction(db, async (transaction) => {
     if ((await transaction.get(entryRef(id))).exists()) throw new AlreadyInLibraryError();
     transaction.set(entryRef(id), entry);
-    writeNote(transaction, uid, id, form.note);
+    writeNote(transaction, uid, id, noteOf(form), title, form.userRating);
     syncLists(transaction, lists, title, form.listIds);
   });
-  return id;
+  return { id, entry };
 };
 
 export const saveEntry = async ({ uid, entry, lists, notes, title, form, details }) => {
@@ -89,9 +110,10 @@ export const saveEntry = async ({ uid, entry, lists, notes, title, form, details
   // Eski kayıtlarda not herkese açık belgede duruyordu.
   if ('notes' in entry) update.notes = deleteField();
   batch.update(entryRef(entry.docId), update);
-  writeNote(batch, uid, entry.docId, form.note, entry.docId in notes);
+  writeNote(batch, uid, entry.docId, noteOf(form), title, form.userRating, entry.docId in notes);
   syncLists(batch, lists, title, form.listIds);
   await batch.commit();
+  return update;
 };
 
 export const patchEntry = (entry, fields) =>
@@ -123,7 +145,7 @@ export const removeTitle = async ({ uid, entries, lists, notes, tmdbId, mediaTyp
     const undo = writeBatch(db);
     for (const { docId, notes: legacyNote, ...data } of removed) {
       undo.set(entryRef(docId), data);
-      writeNote(undo, uid, docId, notes[docId] ?? legacyNote);
+      writeNote(undo, uid, docId, notes[docId] ?? { text: legacyNote }, toTitle(data), data.userRating);
     }
     for (const list of touched) undo.update(listRef(list.id), itemsUpdate(list.items));
     await undo.commit();
@@ -184,7 +206,7 @@ export const moveLegacyPrivateData = async (uid, entries) => {
   for (let i = 0; i < legacy.length; i += 200) {
     const batch = writeBatch(db);
     for (const entry of legacy.slice(i, i + 200)) {
-      if (entry.notes?.trim()) writeNote(batch, uid, entry.docId, entry.notes.slice(0, 2000));
+      if (entry.notes?.trim()) writeNote(batch, uid, entry.docId, { text: entry.notes.slice(0, 2000) });
       batch.update(entryRef(entry.docId), { notes: deleteField() });
     }
     await batch.commit();
