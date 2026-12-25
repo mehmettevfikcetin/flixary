@@ -1,6 +1,6 @@
 import {
   collection, deleteDoc, deleteField, doc, documentId, getCountFromServer, getDoc, getDocs, limit,
-  query, setDoc, where,
+  orderBy, query, setDoc, where,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 
@@ -66,16 +66,30 @@ export const countFollows = async (uid) => {
   return { followers, following };
 };
 
-export const fetchFollowList = async (uid, side) => {
-  const { match, pick } = SIDES[side];
-  const { docs } = await getDocs(query(follows, where(match, '==', uid)));
-  const ids = [...new Set(docs.map((d) => d.data()[pick]))];
+export const fetchPeople = async (ids) => {
   const groups = [];
   for (let i = 0; i < ids.length; i += 20) groups.push(ids.slice(i, i + 20));
   const snapshots = await Promise.all(
     groups.map((group) => getDocs(query(users, where(documentId(), 'in', group), limit(20)))),
   );
   return snapshots.flatMap((s) => s.docs.map(asUser));
+};
+
+export const fetchFollowingIds = async (uid) => {
+  const { docs } = await getDocs(query(follows, where('followerId', '==', uid)));
+  return docs.map((d) => d.data().followingId);
+};
+
+export const fetchFollowList = async (uid, side) => {
+  const { match, pick } = SIDES[side];
+  const { docs } = await getDocs(query(follows, where(match, '==', uid)));
+  return fetchPeople([...new Set(docs.map((d) => d.data()[pick]))]);
+};
+
+/** Profilini en son düzenleyenler; tanışma önerisi olarak gösterilir. */
+export const fetchRecentPeople = async () => {
+  const { docs } = await getDocs(query(users, orderBy('updatedAt', 'desc'), limit(16)));
+  return docs.map(asUser);
 };
 
 const ownedBy = async (name, uid, idField) => {

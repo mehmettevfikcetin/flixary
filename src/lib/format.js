@@ -71,3 +71,17 @@ export const foldText = (text) => (text ?? '')
   .replace(/ı/g, 'i')
   .normalize('NFD')
   .replace(/\p{M}/gu, '');
+
+/** Akıştaki zaman: "az önce", "12 dk", "3 sa", "dün", "4 gün", "8 Mart" */
+export const formatAgo = (date, now = new Date()) => {
+  if (!date) return '';
+  const minutes = Math.floor((now - date) / 60000);
+  if (minutes < 1) return 'az önce';
+  if (minutes < 60) return `${minutes} dk`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} sa`;
+  const days = Math.floor(minutes / 1440);
+  if (days === 1) return 'dün';
+  if (days < 7) return `${days} gün`;
+  const sameYear = date.getFullYear() === now.getFullYear();
+  return date.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) });
+};

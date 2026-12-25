@@ -6,16 +6,16 @@ import { LoadError, Loading, Notice, Perforations, Poster } from '../components/
 import { EpisodeTracker } from '../components/EpisodeTracker';
 import { Expandable } from '../components/Expandable';
 import { Shelf, TitleCard } from '../components/Titles';
+import { TitleTalk } from '../components/TitleTalk';
 import { formatDay, formatNumber, formatRating, formatRuntime, formatScore } from '../lib/format';
 import { glideToElement } from '../lib/glide';
 import { fetchImdb, imdbUrl } from '../lib/imdb';
 import { regularSeasons } from '../lib/library';
 import { statusLabel } from '../lib/statuses';
-import { showToast } from '../lib/toast';
 import { fetchDetail, imageUrl } from '../lib/tmdb';
 import { useAsync } from '../lib/useAsync';
 import { filmStyle, useFilmColor } from '../lib/useFilmColor';
-import { share, useFlood, usePageTitle } from '../lib/usePage';
+import { useFlood, usePageTitle } from '../lib/usePage';
 import { useLibrary, useUi } from '../state/contexts';
 
 const SHOW_STATUS = {
@@ -161,7 +161,7 @@ const Scores = ({ film, onEpisodes }) => {
 const Detail = ({ type }) => {
   const { id } = useParams();
   const { find } = useLibrary();
-  const { editEntry, editLists } = useUi();
+  const { editEntry, editLists, share: sharing } = useUi();
   const { data: film, error, retry } = useAsync((signal) => fetchDetail(type, id, signal), `${type}:${id}`);
   const [view, setView] = useState('list');
   const color = useFilmColor(film?.poster);
@@ -221,7 +221,7 @@ const Detail = ({ type }) => {
               <button
                 type="button"
                 className="button"
-                onClick={() => share({ title: film.title, url: location.href }, () => showToast('Bağlantı kopyalandı.'))}
+                onClick={() => sharing(film)}
               >
                 <LuShare2 /> Paylaş
               </button>
@@ -255,6 +255,7 @@ const Detail = ({ type }) => {
             ))}
           </Shelf>
         )}
+        <TitleTalk key={`${film.type}${film.id}`} title={film} />
         {film.related.length > 0 && (
           <Shelf heading="Benzer yapımlar">
             {film.related.map((t) => <TitleCard key={t.id} title={t} />)}

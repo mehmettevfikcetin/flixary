@@ -3,11 +3,25 @@ import { activityFrom } from '../lib/activity';
 import { cancelActivity, queueActivity } from '../lib/community';
 import { findEntry, progressUpdate, toTitle } from '../lib/library';
 import * as store from '../lib/store';
+import { rememberPeople } from '../lib/people';
 import { showToast } from '../lib/toast';
+import { saveProfile } from '../lib/users';
 import { LibraryContext, useAuth } from './contexts';
 
 const EMPTY = { uid: null, watchlist: null, customLists: null, watchlistNotes: null, profile: null, failed: false };
 const NONE = [];
+const TOLD = 'flixary-sharing-told';
+
+/** İlk paylaşılan harekette, bunun kapatılabildiği bir kez söylenir. */
+const firstShare = () => {
+  try {
+    if (localStorage.getItem(TOLD)) return false;
+    localStorage.setItem(TOLD, '1');
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 export const LibraryProvider = ({ children }) => {
   const { user } = useAuth();
@@ -48,7 +62,10 @@ export const LibraryProvider = ({ children }) => {
   }, [ready, mine.failed, uid, entries]);
 
   const { profile } = mine;
-  const sharing = !!profile && !profile.isPrivate && profile.shareActivity !== false;
+  const sharing = !!profile?.saved && !profile.isPrivate && profile.shareActivity !== false;
+
+  // Akışta kendi gönderilerin hep güncel adın ve avatarınla görünür.
+  useEffect(() => { if (profile?.saved) rememberPeople([profile]); }, [profile]);
 
   const find = useCallback((id, type) => findEntry(entries, id, type), [entries]);
 
@@ -58,7 +75,19 @@ export const LibraryProvider = ({ children }) => {
     /** Arşivdeki değişikliği takipçilerin akışına düşürür. */
     const tell = (before, after, title) => {
       const activity = sharing && activityFrom(before, after);
-      if (activity) queueActivity(uid, title, activity);
+      if (!activity) return;
+      queueActivity(uid, title, activity);
+      if (!firstShare()) return;
+      showToast('İzlediklerin artık topluluk akışında görünüyor.', 'info', {
+        label: 'Paylaşma',
+        run: () => {
+          cancelActivity(uid, title);
+          saveProfile(uid, { shareActivity: false }).then(
+            () => showToast('Hareketlerin paylaşılmayacak. Ayarlar’dan yeniden açabilirsin.'),
+            () => showToast('Ayar kaydedilemedi. Bağlantını kontrol edip tekrar dene.', 'error'),
+          );
+        },
+      });
     };
 
     /** İşlemi çalıştırır, sonucu bildirir; başarılıysa true döner. */
@@ -81,6 +110,11 @@ export const LibraryProvider = ({ children }) => {
     return {
       ...context,
       profile,
+      /** Toplulukta ilk kez bir şey yapan kişinin kartı burada oluşur. */
+      ensureProfile: async () => {
+        if (profile?.saved !== false) return;
+        await saveProfile(uid, { displayName: user.displayName ?? 'Kullanıcı', photoURL: user.photoURL ?? '' });
+      },
       ready: ready || !uid,
       failed: mine.failed,
       find,
@@ -172,7 +206,7 @@ export const LibraryProvider = ({ children }) => {
         undoable(`${title.title}, “${list.name}” listesinden çıkarıldı.`, await store.removeFromList(list, title.id, title.type));
       }, 'Listeden çıkarılamadı. Bağlantını kontrol edip tekrar dene.'),
     };
-  }, [uid, entries, lists, notes, profile, sharing, ready, mine.failed, find]);
+  }, [user, uid, entries, lists, notes, profile, sharing, ready, mine.failed, find]);
 
   return <LibraryContext value={value}>{children}</LibraryContext>;
 };

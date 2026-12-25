@@ -16,11 +16,13 @@ const Community = lazy(() => import('./pages/Community'));
 const Customize = lazy(() => import('./pages/Customize'));
 const Detail = lazy(() => import('./pages/Detail'));
 const Discover = lazy(() => import('./pages/Discover'));
+const Inbox = lazy(() => import('./pages/Inbox'));
 const ListDetail = lazy(() => import('./pages/ListDetail'));
 const Login = lazy(() => import('./pages/Login'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const Person = lazy(() => import('./pages/Person'));
 const Pick = lazy(() => import('./pages/Pick'));
+const PostPage = lazy(() => import('./pages/PostPage'));
 const MyProfile = lazy(() => import('./pages/Profile').then((m) => ({ default: m.MyProfile })));
 const UserProfile = lazy(() => import('./pages/Profile').then((m) => ({ default: m.UserProfile })));
 const Search = lazy(() => import('./pages/Search'));
@@ -93,6 +95,7 @@ const Pages = () => {
             <Route path="/calendar" element={<Calendar />} />
             <Route path="/pick" element={<Pick />} />
             <Route path="/users" element={<Community />} />
+            <Route path="/post/:id" element={<PostPage />} />
             <Route path="/user/:userId" element={<UserProfile />} />
             <Route path="/u/:username" element={<UserProfile />} />
             <Route path="/list/:listId" element={<ListDetail />} />
@@ -100,6 +103,9 @@ const Pages = () => {
             <Route element={<SignedIn />}>
               <Route path="/profile" element={<MyProfile tab="archive" />} />
               <Route path="/lists" element={<MyProfile tab="lists" />} />
+              <Route path="/my-posts" element={<MyProfile tab="posts" />} />
+              <Route path="/notes" element={<MyProfile tab="notes" />} />
+              <Route path="/inbox" element={<Inbox />} />
               <Route path="/stats" element={<MyProfile tab="stats" />} />
               <Route path="/customize" element={<Customize />} />
               <Route path="/settings" element={<Settings />} />

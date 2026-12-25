@@ -1,13 +1,25 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { signOut } from 'firebase/auth';
-import { LuCalendarDays, LuClapperboard, LuCompass, LuDices, LuHouse, LuSearch } from 'react-icons/lu';
+import { LuBell, LuClapperboard, LuCompass, LuDices, LuHouse, LuSearch, LuUsersRound } from 'react-icons/lu';
 import { auth } from '../firebase';
+import { watchUnread } from '../lib/community';
 import { useAuth, useLibrary, useUi } from '../state/contexts';
 import { Avatar } from './Basics';
 import { Logo } from './Logo';
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+
+const Bell = ({ uid }) => {
+  const [count, setCount] = useState(0);
+  useEffect(() => watchUnread(uid, setCount), [uid]);
+  return (
+    <NavLink className="icon-button bell" to="/inbox" aria-label={count ? `Bildirimler, ${count} yeni` : 'Bildirimler'}>
+      <LuBell aria-hidden="true" />
+      {count > 0 && <b key={count}>{count > 9 ? '9+' : count}</b>}
+    </NavLink>
+  );
+};
 
 const AccountMenu = ({ user }) => {
   const { profile } = useLibrary();
@@ -24,7 +36,7 @@ const AccountMenu = ({ user }) => {
         <Link to="/profile" onClick={close}>Arşivim</Link>
         <Link to="/lists" onClick={close}>Listelerim</Link>
         <Link to="/stats" onClick={close}>İstatistiklerim</Link>
-        <Link to="/users" onClick={close}>Topluluk</Link>
+        <Link to="/calendar" onClick={close}>Takvim</Link>
         <Link to="/customize" onClick={close}>Profilini özelleştir</Link>
         <Link to="/settings" onClick={close}>Ayarlar</Link>
         <button type="button" onClick={() => { close(); signOut(auth); }}>Çıkış yap</button>
@@ -52,7 +64,7 @@ export const Navbar = () => {
       </button>
       <NavLink className="pick-link" to="/pick"><LuDices aria-hidden="true" /> Ne izlesem?</NavLink>
       {ready && (user
-        ? <AccountMenu user={user} />
+        ? <div className="topbar-user"><Bell key={user.uid} uid={user.uid} /><AccountMenu user={user} /></div>
         : location.pathname !== '/login' && <Link className="button button-primary login-link" to="/login" state={{ from: location }}>Giriş yap</Link>)}
     </header>
   );
@@ -67,8 +79,8 @@ export const TabBar = () => {
       <Link to="/" aria-current={on('/')}><LuHouse aria-hidden="true" />Ana sayfa</Link>
       <Link to="/movies" aria-current={on('/movies', '/series')}><LuCompass aria-hidden="true" />Keşfet</Link>
       <button type="button" onClick={search}><LuSearch aria-hidden="true" />Ara</button>
-      <Link to="/calendar" aria-current={on('/calendar')}><LuCalendarDays aria-hidden="true" />Takvim</Link>
-      <Link to="/profile" aria-current={on('/profile', '/lists', '/stats')}><LuClapperboard aria-hidden="true" />Arşivim</Link>
+      <Link to="/users" aria-current={on('/users', '/inbox')}><LuUsersRound aria-hidden="true" />Topluluk</Link>
+      <Link to="/profile" aria-current={on('/profile', '/lists', '/stats', '/my-posts', '/notes')}><LuClapperboard aria-hidden="true" />Arşivim</Link>
     </nav>
   );
 };

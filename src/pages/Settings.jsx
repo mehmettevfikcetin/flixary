@@ -4,9 +4,11 @@ import { signOut, updateProfile } from 'firebase/auth';
 import { LuCheck, LuDownload, LuLogOut, LuPalette } from 'react-icons/lu';
 import { Avatar, LoadError, Loading, Segments } from '../components/Basics';
 import { auth } from '../firebase';
+import { withdrawFromPublic } from '../lib/community';
 import { download, toCsv, toJson } from '../lib/exportData';
 import { today } from '../lib/format';
 import { getMotion, MOTIONS, setMotion } from '../lib/motion';
+import { unmuteAll, useMuted } from '../lib/muted';
 import { getTheme, setTheme, THEMES } from '../lib/theme';
 import { showToast } from '../lib/toast';
 import { useAsync } from '../lib/useAsync';
@@ -117,32 +119,49 @@ const ProfileForm = ({ profile }) => {
   );
 };
 
-const Privacy = ({ profile }) => {
+const Privacy = () => {
   const { user } = useAuth();
-  const [hidden, setHidden] = useState(profile?.isPrivate === true);
+  const { profile } = useLibrary();
+  const muted = useMuted();
   const [saving, setSaving] = useState(false);
-  const toggle = async (next) => {
+  const save = async (fields, message) => {
     setSaving(true);
     try {
-      await saveProfile(user.uid, {
-        isPrivate: next,
-        ...(profile ? {} : { displayName: user.displayName ?? '' }),
-      });
-      setHidden(next);
-      showToast(next ? 'Profilin artık gizli.' : 'Profilin herkese açık.');
+      await saveProfile(user.uid, { ...fields, ...(profile?.saved === false ? { displayName: user.displayName ?? '' } : {}) });
+      if (fields.isPrivate) await withdrawFromPublic(user.uid);
+      showToast(message);
     } catch (error) {
       console.error('Gizlilik değiştirilemedi:', error);
       showToast('Gizlilik ayarı değiştirilemedi. Bağlantını kontrol edip tekrar dene.', 'error');
     }
     setSaving(false);
   };
+  const hidden = profile?.isPrivate === true;
   return (
     <>
       <label className="switch">
-        <input type="checkbox" checked={hidden} disabled={saving} onChange={(e) => toggle(e.target.checked)} />
+        <input
+          type="checkbox"
+          checked={hidden}
+          disabled={saving}
+          onChange={(e) => save({ isPrivate: e.target.checked }, e.target.checked ? 'Profilin artık gizli.' : 'Profilin herkese açık.')}
+        />
         <span>Arşivimi ve listelerimi yalnızca ben göreyim</span>
       </label>
-      <p className="hint">Adın, fotoğrafın ve hakkında yazın görünmeye devam eder. Notların ve e-posta adresin bu ayardan bağımsız olarak hep gizlidir.</p>
+      <p className="hint">Açınca arşiv hareketlerin akıştan silinir, herkese açık notların yalnızca sana görünür olur. Adın, fotoğrafın, hakkında yazın ve kendi yazdığın gönderiler görünmeye devam eder. E-posta adresini kimse göremez.</p>
+      <label className="switch">
+        <input
+          type="checkbox"
+          checked={!hidden && profile?.shareActivity !== false}
+          disabled={saving || hidden}
+          onChange={(e) => save({ shareActivity: e.target.checked }, e.target.checked ? 'İzlediklerin akışta paylaşılacak.' : 'İzlediklerin artık paylaşılmayacak.')}
+        />
+        <span>İzlediklerimi topluluk akışında paylaş</span>
+      </label>
+      <p className="hint">Bitirdiğin, başladığın ve puanladığın yapımlar kısa bir satır olarak görünür. Eski tarihli kayıtlar paylaşılmaz.</p>
+      {muted.size > 0 && (
+        <p>{muted.size} kişiyi bu cihazda akışından gizledin. <button type="button" className="text-button" onClick={unmuteAll}>Hepsini geri getir</button></p>
+      )}
     </>
   );
 };
@@ -174,7 +193,7 @@ const Settings = () => {
         <Segments label="Animasyonlar" options={MOTIONS} value={motion} onChange={(value) => { chooseMotion(value); setMotion(value); }} />
         <p className="hint">{MOTIONS.find((m) => m.value === motion)?.hint}</p>
       </Section>
-      <Section title="Gizlilik"><Privacy profile={data.profile} /></Section>
+      <Section title="Gizlilik"><Privacy /></Section>
       <Section title="Verilerin">
         <p>{`Arşivinde ${entries.length} yapım, ${lists.length} özel liste var. Hepsini dilediğin zaman indirebilirsin.`}</p>
         <div className="actions">

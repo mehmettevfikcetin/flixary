@@ -417,6 +417,10 @@ kbd {
     display: none;
   }
 
+  .topbar {
+    gap: 10px;
+  }
+
   .pick-link {
     margin-left: auto;
   }

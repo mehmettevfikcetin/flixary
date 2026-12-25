@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LuCheck } from 'react-icons/lu';
 import { LoadError, Loading, Perforations, Poster } from '../components/Basics';
+import { FriendsShelf } from '../components/FriendsShelf';
 import { Hero } from '../components/Hero';
 import { Shelf, TitleCard } from '../components/Titles';
 import { YearBand } from '../components/YearBand';
@@ -246,6 +247,8 @@ const Home = () => {
             {planned.slice(0, 18).map((e) => <TitleCard key={e.docId} title={toTitle(e)} />)}
           </Shelf>
         )}
+
+        {authReady && <FriendsShelf />}
 
         <Shelf heading="Bu hafta en çok izlenen filmler" link="/movies">
           {data.movies.map((t) => <TitleCard key={t.id} title={t} />)}

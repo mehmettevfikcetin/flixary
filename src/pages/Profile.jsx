@@ -2,18 +2,21 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { LuDices, LuPalette, LuSettings, LuShare2 } from 'react-icons/lu';
 import { Archive } from '../components/Archive';
+import { Composer } from '../components/Composer';
 import { LoadError, Loading, Notice, UserRow } from '../components/Basics';
 import { Dialog } from '../components/Dialog';
+import { Feed } from '../components/Feed';
+import { FollowButton } from '../components/FollowButton';
 import { ListCards } from '../components/ListCards';
 import { ProfileHeader } from '../components/ProfileHeader';
+import { ProfileNotes } from '../components/ProfileNotes';
 import { Stats } from '../components/Stats';
 import { compareTaste } from '../lib/stats';
 import { showToast } from '../lib/toast';
 import { useAsync } from '../lib/useAsync';
 import { share, usePageTitle } from '../lib/usePage';
 import {
-  countFollows, fetchEntriesOf, fetchFollowList, fetchListsOf, fetchProfile, findByUsername, follow,
-  isFollowing, unfollow,
+  countFollows, fetchEntriesOf, fetchFollowList, fetchListsOf, fetchProfile, findByUsername,
 } from '../lib/users';
 import { useAuth, useLibrary } from '../state/contexts';
 
@@ -26,33 +29,6 @@ const FollowDialog = ({ uid, side, onClose }) => {
       {data?.length === 0 && <p>Burada henüz kimse yok.</p>}
       {data?.map((u) => <UserRow key={u.id} user={u} onClick={onClose} />)}
     </Dialog>
-  );
-};
-
-const FollowButton = ({ uid, onChange }) => {
-  const { user } = useAuth();
-  const { data, error } = useAsync(() => isFollowing(user.uid, uid), `follow:${user.uid}:${uid}`);
-  const [override, setOverride] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const following = override ?? data;
-  if (error || following === null) return null;
-
-  const toggle = async () => {
-    setBusy(true);
-    try {
-      await (following ? unfollow : follow)(user.uid, uid);
-      setOverride(!following);
-      onChange(following ? -1 : 1);
-    } catch (e) {
-      console.error('Takip hatası:', e);
-      showToast('Takip durumu değiştirilemedi. Bağlantını kontrol edip tekrar dene.', 'error');
-    }
-    setBusy(false);
-  };
-  return (
-    <button type="button" className={`button ${following ? '' : 'button-primary'}`} onClick={toggle} disabled={busy}>
-      {following ? 'Takibi bırak' : 'Takip et'}
-    </button>
   );
 };
 
@@ -103,7 +79,16 @@ const Header = ({ profile, entries, own, taste }) => {
   );
 };
 
-const View = ({ tab, entries, lists, own, name }) => {
+const View = ({ tab, uid, entries, lists, own, name }) => {
+  if (tab === 'posts') {
+    return (
+      <div className="profile-feed">
+        {own && <Composer />}
+        <Feed feedKey={`user:${uid}`} source={{ uid }} empty={<Notice title={own ? 'Henüz bir şey paylaşmadın' : 'Henüz bir şey paylaşmadı'} />} />
+      </div>
+    );
+  }
+  if (tab === 'notes') return <ProfileNotes uid={uid} entries={entries} own={own} />;
   if (tab === 'lists') return <ListCards lists={lists} own={own} />;
   if (tab === 'stats') return <Stats entries={entries} own={own} name={name} />;
   return <Archive entries={entries} own={own} />;
@@ -123,7 +108,7 @@ const Tabs = ({ tabs }) => (
 export const MyProfile = ({ tab = 'archive' }) => {
   const { user } = useAuth();
   const { entries, lists, ready, failed, profile: saved } = useLibrary();
-  usePageTitle({ archive: 'Arşivim', lists: 'Listelerim', stats: 'İstatistiklerim' }[tab]);
+  usePageTitle({ archive: 'Arşivim', posts: 'Akışım', notes: 'Notlarım', lists: 'Listelerim', stats: 'İstatistiklerim' }[tab]);
   if (!saved || !ready) return <Loading />;
   const profile = { displayName: user.displayName, photoURL: user.photoURL, ...saved, id: user.uid };
 
@@ -135,12 +120,14 @@ export const MyProfile = ({ tab = 'archive' }) => {
           tabs={[
             { to: '/profile', label: 'Arşiv', count: entries.length, active: tab === 'archive' },
             { to: '/lists', label: 'Listeler', count: lists.length, active: tab === 'lists' },
+            { to: '/my-posts', label: 'Akış', active: tab === 'posts' },
+            { to: '/notes', label: 'Notlar', active: tab === 'notes' },
             { to: '/stats', label: 'İstatistikler', active: tab === 'stats' },
           ]}
         />
         {failed
           ? <LoadError what="Arşivin" onRetry={() => location.reload()} />
-          : <View tab={tab} entries={entries} lists={lists} own name={profile.displayName || 'Ben'} />}
+          : <View tab={tab} uid={user.uid} entries={entries} lists={lists} own name={profile.displayName || 'Ben'} />}
       </div>
     </>
   );
@@ -199,10 +186,12 @@ export const UserProfile = () => {
               tabs={[
                 { to: base, label: 'Arşiv', count: entries.length, active: tab === 'archive' },
                 { to: `${base}?tab=lists`, label: 'Listeler', count: lists.length, active: tab === 'lists' },
+                { to: `${base}?tab=posts`, label: 'Akış', active: tab === 'posts' },
+                { to: `${base}?tab=notes`, label: 'Notlar', active: tab === 'notes' },
                 { to: `${base}?tab=stats`, label: 'İstatistikler', active: tab === 'stats' },
               ]}
             />
-            <View tab={tab} entries={entries} lists={lists} own={own} name={profile.displayName} />
+            <View tab={tab} uid={profile.id} entries={entries} lists={lists} own={own} name={profile.displayName} />
           </>
         )}
       </div>

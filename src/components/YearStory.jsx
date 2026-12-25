@@ -32,10 +32,16 @@ const Poster = ({ entry, size = 'w342', ...props }) => (
   <img src={imageUrl(entry.poster, size)} alt={entry.title} {...props} />
 );
 
+/** Az yapım varsa afişler, ekranı dolduracak kadar yinelenir. */
+const wallOf = (finished) => {
+  const posters = finished.filter((e) => e.poster);
+  return posters.length ? Array.from({ length: 40 }, (_, i) => posters[i % posters.length]) : [];
+};
+
 const Intro = ({ s, name }) => (
   <div className="story-intro">
     <div className="story-wall" aria-hidden="true">
-      {s.finished.filter((e) => e.poster).slice(0, 24).map((e, i) => <Poster key={e.docId} entry={e} size="w185" style={{ '--i': i }} />)}
+      {wallOf(s.finished).map((e, i) => <Poster key={i} entry={e} size="w185" style={{ '--i': i }} />)}
     </div>
     <p>{name}, yılın filmi hazır.</p>
     <h2>{s.year}</h2>
@@ -81,7 +87,7 @@ const Months = ({ s }) => {
       <p>En yoğun ayın</p>
       <h2>{MONTHS[s.busiest]}</h2>
       <p>{s.months[s.busiest]} yapım bitirdin.{s.weekday && ` En çok da ${s.weekday} günleri.`}</p>
-      <div className="story-months" role="img" aria-label={s.months.map((n, i) => `${MONTHS[i]} ${n}`).join(', ')}>
+      <div className="story-months" role="img" style={{ '--rows': Math.max(4, Math.ceil(max / per)) }} aria-label={s.months.map((n, i) => `${MONTHS[i]} ${n}`).join(', ')}>
         {s.months.map((n, m) => (
           <div key={MONTHS[m]} className={m === s.busiest ? 'busiest' : ''}>
             <span>{Array.from({ length: Math.ceil(n / per) }, (_, i) => <i key={i} style={{ '--i': m * 2 + i }} />)}</span>
@@ -227,10 +233,9 @@ export const YearStory = ({ entries, year, name, onClose }) => {
   }, [scenes.length]);
 
   const onKeyDown = (event) => {
-    if (event.target.closest('a, button:not(.story-tap)')) return;
     if (event.key === 'ArrowRight') move(1);
     if (event.key === 'ArrowLeft') move(-1);
-    if (event.key === ' ') { event.preventDefault(); setPaused((p) => !p); }
+    if (event.key === ' ' && !event.target.closest('a, button')) { event.preventDefault(); setPaused((p) => !p); }
   };
   // Uzun basış yalnızca bekletir, kısa dokunuş sahneyi değiştirir.
   const down = () => { press.current = performance.now(); setHeld(true); };
