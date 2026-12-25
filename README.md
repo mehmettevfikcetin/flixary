@@ -9,12 +9,14 @@ Film ve dizi günlüğü: ne izledin, nerede kaldın, sırada ne var. Canlı sü
 - **Arşiv:** Filmleri ve dizileri beş durumla kaydeder; puan, tarih, not ve favori ekler.
 - **Bölüm takibi:** Sezon sezon bölüm işaretler, sıradaki bölümü ana sayfada gösterir.
 - **Takvim:** Arşivindeki dizilerin yeni bölümlerini ve beklediğin filmlerin vizyon tarihlerini sıralar.
-- **Ne izlesem?:** İzleyeceklerinden ya da yeni yapımlardan tür ve süreye göre seçim yapar.
+- **Ne izlesem?:** İzleyeceklerinden, yeni yapımlardan ya da bir arkadaşınla ortak listenizden rulet çevirerek seçim yapar.
+- **Puanlar:** TMDB ve IMDb puanlarını yan yana, dizilerde bölüm bölüm puan haritasını gösterir.
 - **Keşif:** Platform, tür, yıl, puan ve dile göre süzer. Filtreler adres çubuğunda durur, bağlantı olarak paylaşılabilir.
 - **Nerede izlenir:** Yapımın Türkiye'de hangi platformda olduğunu gösterir (JustWatch verisi).
-- **Listeler ve topluluk:** Özel listeler paylaşılır ve kopyalanır; iki kişinin zevk uyumu hesaplanır.
-- **İstatistik ve yıl özeti:** İzleme dökümünü çıkarır, paylaşılabilir bir yıl görseli üretir.
-- **Gizlilik:** Arşiv tamamen gizlenebilir. Notları yalnızca sahibi okur. Veriler CSV ve JSON olarak indirilir.
+- **Topluluk:** Akış, yanıtlar, beğeniler, haftanın sorusu, takipçiye yapım önerme ve bildirimler. Listeler paylaşılır ve kopyalanır; iki kişinin zevk uyumu hesaplanır.
+- **Profil:** Renk, GIF ya da afiş duvarı kapak, hareketli efektler, avatar çerçeveleri, vitrin ve arşivden hesaplanan rozetler.
+- **İstatistik ve yıl özeti:** İzleme dökümünü çıkarır, yılı sahne sahne anlatır ve paylaşılabilir bir kart üretir.
+- **Gizlilik:** Arşiv tamamen gizlenebilir. Notlar, tek tek herkese açılmadıkça yalnızca sahibine görünür. Veriler CSV ve JSON olarak indirilir.
 
 Telefona uygulama olarak yüklenebilir. Koyu ve açık tema vardır.
 
@@ -40,6 +42,8 @@ VITE_FIREBASE_MESSAGING_SENDER_ID=
 VITE_FIREBASE_APP_ID=
 ```
 
+IMDb puanları için Vercel'de `OMDB_API_KEY` ortam değişkeni tanımlanır ([omdbapi.com](https://www.omdbapi.com/apikey.aspx)); tanımlı değilse puan yerine IMDb bağlantısı görünür. Bu anahtar yalnızca sunucudaki `api/imdb.js` işlevinde kullanılır.
+
 TMDB anahtarı [TMDB ayarlarından](https://www.themoviedb.org/settings/api), diğerleri Firebase konsolundaki proje ayarlarından alınır.
 
 | Komut | Ne yapar |
@@ -57,6 +61,7 @@ TMDB anahtarı [TMDB ayarlarından](https://www.themoviedb.org/settings/api), di
 
 ```
 firestore.rules     Veritabanı erişim kuralları
+api                 Sunucuda çalışan işlev (IMDb puanı)
 src/lib             Arayüzden bağımsız mantık, TMDB ve Firestore erişimi
 src/state           Oturum, arşiv ve ortak pencereler
 src/components      Ortak parçalar
@@ -75,4 +80,4 @@ Flixary is a film and TV diary with a Turkish interface: track status, episodes,
 
 [MIT](LICENSE). Geliştiren: [Mehmet Tevfik Çetin](https://github.com/mehmettevfikcetin).
 
-Film ve dizi bilgileri [TMDB](https://www.themoviedb.org/)'den, platform bilgileri [JustWatch](https://www.justwatch.com/)'tan gelir. Bu ürün TMDB API'sini kullanır ancak TMDB tarafından onaylanmamış ya da sertifikalandırılmamıştır.
+Film ve dizi bilgileri [TMDB](https://www.themoviedb.org/)'den, IMDb puanları [OMDb](https://www.omdbapi.com/)'den, platform bilgileri [JustWatch](https://www.justwatch.com/)'tan gelir. Bu ürün TMDB API'sini kullanır ancak TMDB tarafından onaylanmamış ya da sertifikalandırılmamıştır.

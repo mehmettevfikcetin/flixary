@@ -247,3 +247,33 @@ describe('şikâyet', () => {
     await assertFails(setDoc(doc(as('kotu'), `reports/ece_${POST}`), report));
   });
 });
+
+describe('okuyanın sayfasını bozacak kayıtlar', () => {
+  const broken = { id: 603, type: 'movie', title: { sahte: 'nesne' }, poster: null };
+
+  it('ad, künye ve vitrin yalnızca beklenen türde yazılır', async () => {
+    const me = doc(as('ece'), 'users/ece');
+    await assertSucceeds(setDoc(me, { displayName: 'Ece', showcase: [film, film, film, film, film] }));
+    await assertFails(setDoc(me, { displayName: { sahte: 'nesne' } }));
+    await assertFails(setDoc(me, { displayName: 'Ece', bio: ['liste'] }));
+    await assertFails(setDoc(me, { displayName: 'Ece', showcase: [film, broken] }));
+    await assertFails(setDoc(me, { displayName: 'Ece', showcase: [film, film, film, film, film, film] }));
+    await assertFails(setDoc(doc(as('ece'), `posts/${newPostId()}`), post('ece', { title: broken, titleKey: 'movie_603' })));
+    await assertFails(setDoc(doc(as('ece'), `posts/${newPostId()}`), post('ece', { progress: ['a', {}] })));
+  });
+
+  it('bildirimdeki ve nottaki künye de denetlenir', async () => {
+    const send = (title) => setDoc(doc(as('ece'), 'inbox/ada/items/recommend_ece_movie_603'), {
+      from: 'ece', type: 'recommend', postId: null, replyId: null, title, text: '', read: false, createdAt: serverTimestamp(),
+    });
+    await assertFails(send(broken));
+    await assertFails(send(null));
+    await assertSucceeds(send(film));
+    const note = (extra) => setDoc(doc(as('ece'), 'watchlistNotes/ece1'), {
+      uid: 'ece', text: 'not', isPublic: true, titleKey: 'movie_603', updatedAt: new Date(), ...extra,
+    });
+    await assertFails(note({ title: broken }));
+    await assertFails(note({ rating: 99 }));
+    await assertSucceeds(note({ title: film, rating: 9 }));
+  });
+});

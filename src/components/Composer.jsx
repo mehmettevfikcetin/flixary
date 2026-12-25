@@ -51,7 +51,7 @@ const TitlePicker = ({ onPick, onClose }) => {
 };
 
 /** Gönderi yazma alanı. title verilirse o yapım hakkında yazılır. */
-export const Composer = ({ title: fixed = null, topic = '', placeholder = 'Ne izledin, ne düşünüyorsun?', onPosted, inputRef }) => {
+export const Composer = ({ title: fixed = null, topic = '', placeholder = 'Ne izledin, ne düşünüyorsun?', onPosted, inputRef, autoFocus = false }) => {
   const { user } = useAuth();
   const { profile, find, ensureProfile } = useLibrary();
   const { asUser } = useUi();
@@ -101,6 +101,7 @@ export const Composer = ({ title: fixed = null, topic = '', placeholder = 'Ne iz
         <textarea
           ref={input}
           rows="1"
+          autoFocus={autoFocus}
           maxLength={LIMIT}
           value={text}
           placeholder={placeholder}

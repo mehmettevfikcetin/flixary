@@ -39,6 +39,21 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
 
+    // Başkalarının ekranında gösterilen yapım künyesi. Türleri denetlenir:
+    // metin yerine nesne yazan biri, okuyanın sayfasını bozabilirdi.
+    function validCard(title) {
+      return title.keys().hasOnly(['id', 'type', 'title', 'poster'])
+        && title.id is int
+        && title.type in ['movie', 'tv']
+        && title.title is string
+        && title.title.size() <= 200
+        && (title.get('poster', null) == null || title.poster.matches('^/[A-Za-z0-9._-]{1,80}$'));
+    }
+
+    function validRating(rating) {
+      return rating == null || (rating is number && rating >= 0 && rating <= 10);
+    }
+
     // Tek sorguda toptan indirmeyi engeller.
     function smallPage(max) {
       return request.query.limit != null && request.query.limit <= max;
@@ -56,6 +71,16 @@ service cloud.firestore {
           && style.get('position', 50) is number;
       }
 
+      function validShowcase(list) {
+        return list is list
+          && list.size() <= 5
+          && (list.size() < 1 || validCard(list[0]))
+          && (list.size() < 2 || validCard(list[1]))
+          && (list.size() < 3 || validCard(list[2]))
+          && (list.size() < 4 || validCard(list[3]))
+          && (list.size() < 5 || validCard(list[4]));
+      }
+
       function validProfile() {
         let data = request.resource.data;
         return data.keys().hasOnly([
@@ -63,7 +88,9 @@ service cloud.firestore {
             'bannerURL', 'isPrivate', 'createdAt', 'updatedAt',
             'avatarURL', 'style', 'showcase', 'shareActivity'
           ])
+          && data.get('displayName', '') is string
           && data.get('displayName', '').size() <= 60
+          && data.get('bio', '') is string
           && data.get('bio', '').size() <= 300
           && (data.get('username', '') == ''
             || data.username.matches('^[a-z0-9_]{3,20}$'))
@@ -71,8 +98,7 @@ service cloud.firestore {
           && data.get('shareActivity', true) is bool
           && data.get('avatarURL', '') is string
           && data.get('avatarURL', '').size() <= 600
-          && data.get('showcase', []) is list
-          && data.get('showcase', []).size() <= 6
+          && validShowcase(data.get('showcase', []))
           && validStyle(data.get('style', {}));
       }
 
@@ -113,6 +139,8 @@ service cloud.firestore {
           && data.get('spoiler', false) is bool
           && data.get('titleKey', '') is string
           && data.get('titleKey', '').size() <= 24
+          && (data.get('title', null) == null || validCard(data.title))
+          && validRating(data.get('rating', null))
           // Profili gizli olanın notu herkese açılamaz.
           && (data.get('isPublic', false) == false || isPublicProfile(request.auth.uid));
       }
@@ -156,20 +184,16 @@ service cloud.firestore {
           && (data.kind == 'activity' || data.text.size() > 0)
           && data.spoiler is bool
           && data.action in ['', 'planned', 'watching', 'progress', 'completed', 'rated']
-          && (data.rating == null || (data.rating is number && data.rating >= 0 && data.rating <= 10))
-          && (data.progress == null || (data.progress is list && data.progress.size() == 2))
+          && validRating(data.rating)
+          && (data.progress == null || (data.progress is list && data.progress.size() == 2
+            && data.progress[0] is int && data.progress[1] is int))
           && data.topic.matches('^(soru-[0-9]{1,5})?$')
           && validTitle(data.title, data.titleKey);
       }
 
       function validTitle(title, key) {
         return (title == null && key == '')
-          || (title.keys().hasOnly(['id', 'type', 'title', 'poster'])
-            && title.type in ['movie', 'tv']
-            && key == title.type + '_' + string(title.id)
-            && title.title is string
-            && title.title.size() <= 200
-            && (title.poster == null || title.poster.matches('^/[A-Za-z0-9._-]{1,80}$')));
+          || (validCard(title) && key == title.type + '_' + string(title.id));
       }
 
       // Kimlikteki zaman gerçek olmalı; kimse gönderisini hep en üstte tutamaz.
@@ -255,7 +279,8 @@ service cloud.firestore {
           && data.read == false
           && data.createdAt == request.time
           && data.text is string
-          && data.text.size() <= 200;
+          && data.text.size() <= 200
+          && (data.title == null || validCard(data.title));
       }
 
       function trueLike(data) {
@@ -281,8 +306,7 @@ service cloud.firestore {
       // Öneri yalnızca gönderenin takipçisine gidebilir.
       function trueRecommend(data) {
         return data.type == 'recommend'
-          && data.title.keys().hasOnly(['id', 'type', 'title', 'poster'])
-          && data.title.title.size() <= 200
+          && data.title != null
           && itemId == 'recommend_' + data.from + '_' + data.title.type + '_' + string(data.title.id)
           && exists(followPath(uid, data.from));
       }

@@ -1,6 +1,5 @@
 import { useDeferredValue, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { LuPenLine } from 'react-icons/lu';
 import { LoadError, Loading, Notice, Poster, UserRow } from '../components/Basics';
 import { Composer } from '../components/Composer';
@@ -144,13 +143,14 @@ const Community = () => {
   const { user, ready } = useAuth();
   const { ids } = useFollowing();
   const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
   const writer = useRef(null);
   const question = weeklyQuestion();
   const wanted = params.get('tab') ?? (params.has('q') ? 'people' : 'all');
   const tab = TABS.some(([id]) => id === wanted) ? wanted : 'all';
   const answer = () => {
-    flushSync(() => setParams({ tab: 'question' }, { state: { keepScroll: true } }));
-    writer.current?.focus();
+    if (tab === 'question') writer.current?.focus();
+    else setParams({ tab: 'question' }, { state: { keepScroll: true, answer: true } });
   };
 
   return (
@@ -166,6 +166,7 @@ const Community = () => {
             <Composer
               key={tab === 'question' ? 'question' : 'free'}
               inputRef={writer}
+              autoFocus={tab === 'question' && !!state?.answer}
               topic={tab === 'question' ? question.topic : ''}
               placeholder={tab === 'question' ? 'Cevabını yaz' : 'Ne izledin, ne düşünüyorsun?'}
             />
