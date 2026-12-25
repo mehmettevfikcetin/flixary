@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { LuSettings, LuShare2 } from 'react-icons/lu';
+import { LuDices, LuPalette, LuSettings, LuShare2 } from 'react-icons/lu';
 import { Archive } from '../components/Archive';
-import { Avatar, LoadError, Loading, Notice, UserRow } from '../components/Basics';
+import { LoadError, Loading, Notice, UserRow } from '../components/Basics';
 import { Dialog } from '../components/Dialog';
 import { ListCards } from '../components/ListCards';
+import { ProfileHeader } from '../components/ProfileHeader';
 import { Stats } from '../components/Stats';
-import { safeBanner } from '../lib/images';
 import { compareTaste } from '../lib/stats';
 import { showToast } from '../lib/toast';
 import { useAsync } from '../lib/useAsync';
@@ -56,53 +56,50 @@ const FollowButton = ({ uid, onChange }) => {
   );
 };
 
-const Header = ({ profile, own, taste }) => {
+const Header = ({ profile, entries, own, taste }) => {
   const { user } = useAuth();
   const { data, retry } = useAsync(() => countFollows(profile.id), `counts:${profile.id}`);
   const [delta, setDelta] = useState(0);
   const [open, setOpen] = useState(null);
-  const banner = safeBanner(profile.bannerURL);
   const path = profile.username ? `/u/${profile.username}` : `/user/${profile.id}`;
 
   return (
-    <header className={`profile-head ${banner ? 'with-banner' : ''}`}>
-      {banner && <img className="profile-banner" src={banner} alt="" />}
-      <div className="profile-card">
-        <Avatar user={profile} size={104} />
-        <div className="profile-name">
-          <h1>{profile.displayName || 'Kullanıcı'}</h1>
-          <p className="meta">
-            {profile.username && <span>@{profile.username}</span>}
-            {data && (
-              <>
-                <button type="button" className="text-button" onClick={() => setOpen('followers')}><strong>{data.followers + delta}</strong> takipçi</button>
-                <button type="button" className="text-button" onClick={() => setOpen('following')}><strong>{data.following}</strong> takip</button>
-              </>
-            )}
+    <>
+      <ProfileHeader
+        profile={profile}
+        entries={entries}
+        own={own}
+        counts={data && (
+          <>
+            <button type="button" className="text-button" onClick={() => setOpen('followers')}><strong>{data.followers + delta}</strong> takipçi</button>
+            <button type="button" className="text-button" onClick={() => setOpen('following')}><strong>{data.following}</strong> takip</button>
+          </>
+        )}
+        taste={taste?.shared > 0 && (
+          <p className="taste">
+            {taste.match !== null
+              ? <><strong>%{taste.match}</strong> zevk uyumu, {taste.shared} ortak yapım</>
+              : `${taste.shared} ortak yapımınız var`}
           </p>
-          {profile.bio && <p className="profile-bio">{profile.bio}</p>}
-          {taste?.shared > 0 && (
-            <p className="taste">
-              {taste.match !== null
-                ? <><strong>%{taste.match}</strong> zevk uyumu, {taste.shared} ortak yapım</>
-                : `${taste.shared} ortak yapımınız var`}
-            </p>
-          )}
-        </div>
-        <div className="actions">
-          {own && <Link className="button" to="/settings"><LuSettings /> Profili düzenle</Link>}
-          {!own && user && <FollowButton key={profile.id} uid={profile.id} onChange={(n) => setDelta((d) => d + n)} />}
-          <button
-            type="button"
-            className="button button-quiet"
-            onClick={() => share({ title: profile.displayName, url: `${location.origin}${path}` }, () => showToast('Profil bağlantısı kopyalandı.'))}
-          >
-            <LuShare2 /> Paylaş
-          </button>
-        </div>
-      </div>
+        )}
+        actions={(
+          <>
+            {own && <Link className="button button-primary" to="/customize"><LuPalette /> Özelleştir</Link>}
+            {own && <Link className="button" to="/settings"><LuSettings /> Ayarlar</Link>}
+            {!own && user && <FollowButton key={profile.id} uid={profile.id} onChange={(n) => setDelta((d) => d + n)} />}
+            {!own && user && entries?.length > 0 && <Link className="button" to={`/pick?with=${profile.id}`}><LuDices /> Birlikte ne izlesek?</Link>}
+            <button
+              type="button"
+              className="button"
+              onClick={() => share({ title: profile.displayName, url: `${location.origin}${path}` }, () => showToast('Profil bağlantısı kopyalandı.'))}
+            >
+              <LuShare2 /> Paylaş
+            </button>
+          </>
+        )}
+      />
       {open && <FollowDialog uid={profile.id} side={open} onClose={() => { setOpen(null); retry(); setDelta(0); }} />}
-    </header>
+    </>
   );
 };
 
@@ -125,15 +122,14 @@ const Tabs = ({ tabs }) => (
 /** Giriş yapan kullanıcının canlı verisi: /profile, /lists, /stats */
 export const MyProfile = ({ tab = 'archive' }) => {
   const { user } = useAuth();
-  const { entries, lists, ready, failed } = useLibrary();
-  const { data, loading } = useAsync(() => fetchProfile(user.uid), `me:${user.uid}`);
+  const { entries, lists, ready, failed, profile: saved } = useLibrary();
   usePageTitle({ archive: 'Arşivim', lists: 'Listelerim', stats: 'İstatistiklerim' }[tab]);
-  if (loading || !ready) return <Loading />;
-  const profile = { displayName: user.displayName, photoURL: user.photoURL, ...data, id: user.uid };
+  if (!saved || !ready) return <Loading />;
+  const profile = { displayName: user.displayName, photoURL: user.photoURL, ...saved, id: user.uid };
 
   return (
     <>
-      <Header profile={profile} own />
+      <Header profile={profile} entries={entries} own />
       <div className="page profile-page">
         <Tabs
           tabs={[
@@ -193,7 +189,7 @@ export const UserProfile = () => {
 
   return (
     <>
-      <Header key={profile.id} profile={profile} own={own} taste={taste} />
+      <Header key={profile.id} profile={profile} entries={entries} own={own} taste={taste} />
       <div className="page profile-page">
         {hidden ? (
           <Notice title="Bu profil gizli">Arşivini ve listelerini yalnızca kendisi görebilir.</Notice>

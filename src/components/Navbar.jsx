@@ -3,26 +3,29 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { signOut } from 'firebase/auth';
 import { LuCalendarDays, LuClapperboard, LuCompass, LuDices, LuHouse, LuSearch } from 'react-icons/lu';
 import { auth } from '../firebase';
-import { useAuth, useUi } from '../state/contexts';
+import { useAuth, useLibrary, useUi } from '../state/contexts';
 import { Avatar } from './Basics';
 import { Logo } from './Logo';
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 const AccountMenu = ({ user }) => {
+  const { profile } = useLibrary();
+  const me = { displayName: user.displayName, photoURL: user.photoURL, ...profile };
   const menu = useRef(null);
   const close = () => menu.current.hidePopover();
   return (
     <>
       <button type="button" className="account-button" popoverTarget="account-menu" aria-label="Hesap menüsü">
-        <Avatar user={user} size={34} />
+        <Avatar user={me} size={34} />
       </button>
       <div id="account-menu" ref={menu} popover="auto" className="account-menu">
-        <strong>{user.displayName || 'Hesabım'}</strong>
+        <strong>{me.displayName || 'Hesabım'}</strong>
         <Link to="/profile" onClick={close}>Arşivim</Link>
         <Link to="/lists" onClick={close}>Listelerim</Link>
         <Link to="/stats" onClick={close}>İstatistiklerim</Link>
         <Link to="/users" onClick={close}>Topluluk</Link>
+        <Link to="/customize" onClick={close}>Profilini özelleştir</Link>
         <Link to="/settings" onClick={close}>Ayarlar</Link>
         <button type="button" onClick={() => { close(); signOut(auth); }}>Çıkış yap</button>
       </div>

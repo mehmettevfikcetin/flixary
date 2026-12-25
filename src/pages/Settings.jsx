@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { signOut, updateProfile } from 'firebase/auth';
-import { LuCheck, LuDownload, LuLogOut } from 'react-icons/lu';
+import { LuCheck, LuDownload, LuLogOut, LuPalette } from 'react-icons/lu';
 import { Avatar, LoadError, Loading, Segments } from '../components/Basics';
 import { auth } from '../firebase';
 import { download, toCsv, toJson } from '../lib/exportData';
 import { today } from '../lib/format';
-import { safeBanner } from '../lib/images';
+import { getMotion, MOTIONS, setMotion } from '../lib/motion';
 import { getTheme, setTheme, THEMES } from '../lib/theme';
-import { imageUrl } from '../lib/tmdb';
 import { showToast } from '../lib/toast';
 import { useAsync } from '../lib/useAsync';
 import { usePageTitle } from '../lib/usePage';
@@ -45,12 +45,10 @@ const useUsernameCheck = (username, original, uid) => {
 
 const ProfileForm = ({ profile }) => {
   const { user } = useAuth();
-  const { entries } = useLibrary();
   const [saved, setSaved] = useState({
     displayName: profile?.displayName ?? user.displayName ?? '',
     username: profile?.username ?? '',
     bio: profile?.bio ?? '',
-    bannerURL: safeBanner(profile?.bannerURL) ?? '',
   });
   const [form, setForm] = useState(saved);
   const [saving, setSaving] = useState(false);
@@ -58,12 +56,6 @@ const ProfileForm = ({ profile }) => {
   const blocked = check && check !== 'free';
   const dirty = Object.keys(form).some((k) => form[k] !== saved[k]);
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
-
-  const backdrops = [...entries]
-    .filter((e) => e.backdrop)
-    .sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || (b.userRating ?? 0) - (a.userRating ?? 0))
-    .slice(0, 12)
-    .map((e) => ({ url: imageUrl(e.backdrop, 'w1280'), thumb: imageUrl(e.backdrop, 'w300'), title: e.title }));
 
   const submit = async (event) => {
     event.preventDefault();
@@ -91,8 +83,8 @@ const ProfileForm = ({ profile }) => {
   return (
     <form onSubmit={submit}>
       <div className="settings-identity">
-        <Avatar user={{ ...user, photoURL: user.photoURL, displayName: form.displayName }} size={72} />
-        <p className="hint">Profil fotoğrafın Google hesabından gelir.</p>
+        <Avatar user={{ ...profile, photoURL: user.photoURL, displayName: form.displayName }} size={72} />
+        <Link className="button" to="/customize"><LuPalette /> Kapak, renk ve avatarı özelleştir</Link>
       </div>
       <div className="field">
         <label htmlFor="set-name">Ad</label>
@@ -118,20 +110,6 @@ const ProfileForm = ({ profile }) => {
         <label htmlFor="set-bio">Hakkında</label>
         <textarea id="set-bio" rows="3" maxLength="300" value={form.bio} onChange={(e) => set({ bio: e.target.value })} />
       </div>
-      {backdrops.length > 0 && (
-        <fieldset className="field">
-          <legend>Kapak görseli</legend>
-          <div className="banner-picker">
-            <button type="button" aria-pressed={!form.bannerURL} onClick={() => set({ bannerURL: '' })}>Kapaksız</button>
-            {backdrops.map((b) => (
-              <button key={b.url} type="button" aria-pressed={form.bannerURL === b.url} aria-label={b.title} title={b.title} onClick={() => set({ bannerURL: b.url })}>
-                <img src={b.thumb} alt="" loading="lazy" />
-              </button>
-            ))}
-          </div>
-          <span className="hint">Arşivindeki yapımlardan seçilir.</span>
-        </fieldset>
-      )}
       <button type="submit" className="button button-primary" disabled={!dirty || blocked || saving}>
         {saving ? 'Kaydediliyor' : 'Profili kaydet'}
       </button>
@@ -178,6 +156,7 @@ const Settings = () => {
   const { user } = useAuth();
   const { entries, lists, noteFor, ready } = useLibrary();
   const [theme, choose] = useState(getTheme);
+  const [motion, chooseMotion] = useState(getMotion);
   const { data, loading, error, retry } = useAsync(async () => ({ profile: await fetchProfile(user.uid) }), `settings:${user.uid}`);
 
   if (error) return <LoadError what="Ayarlar" onRetry={retry} />;
@@ -191,6 +170,9 @@ const Settings = () => {
       <Section title="Görünüm">
         <Segments label="Tema" options={THEMES} value={theme} onChange={(value) => { choose(value); setTheme(value); }} />
         <p className="hint">{THEMES.find((t) => t.value === theme)?.hint}</p>
+        <h3>Animasyonlar</h3>
+        <Segments label="Animasyonlar" options={MOTIONS} value={motion} onChange={(value) => { chooseMotion(value); setMotion(value); }} />
+        <p className="hint">{MOTIONS.find((m) => m.value === motion)?.hint}</p>
       </Section>
       <Section title="Gizlilik"><Privacy profile={data.profile} /></Section>
       <Section title="Verilerin">

@@ -4,13 +4,18 @@ import { LuCheck } from 'react-icons/lu';
 import { LoadError, Loading, Perforations, Poster } from '../components/Basics';
 import { Hero } from '../components/Hero';
 import { Shelf, TitleCard } from '../components/Titles';
+import { YearBand } from '../components/YearBand';
 import { formatDay, formatScore, relativeDay, toDate, today } from '../lib/format';
 import { locateEpisode, toTitle } from '../lib/library';
 import { fetchTitles, imageUrl, tmdb } from '../lib/tmdb';
 import { fetchUpcoming, upcomingKey } from '../lib/upcoming';
 import { useAsync } from '../lib/useAsync';
 import { usePageTitle } from '../lib/usePage';
+import { storyYears } from '../lib/yearStory';
 import { useAuth, useLibrary } from '../state/contexts';
+
+/** Özet, aralık başından ocak sonuna kadar ana sayfada durur. */
+const isYearEnd = () => [11, 0].includes(new Date().getMonth());
 
 const interleave = (a, b) => a.flatMap((item, i) => (b[i] ? [item, b[i]] : [item]));
 
@@ -212,6 +217,10 @@ const Home = () => {
               <Link className="button button-primary" to="/login">Google ile giriş yap</Link>
             </div>
           </section>
+        )}
+
+        {user && ready && isYearEnd() && storyYears(entries)[0] >= new Date().getFullYear() - 1 && (
+          <YearBand entries={entries} name={user.displayName?.split(' ')[0] || 'Selam'} compact />
         )}
 
         {user && watching.length > 0 && (

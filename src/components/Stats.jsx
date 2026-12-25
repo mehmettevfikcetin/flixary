@@ -1,85 +1,13 @@
-import { useEffect, useState } from 'react';
-import { LuDownload, LuShare2 } from 'react-icons/lu';
+import { useState } from 'react';
 import { formatNumber, formatRating, formatWatchTime } from '../lib/format';
 import { computeStats } from '../lib/stats';
 import { STATUSES } from '../lib/statuses';
-import { showToast } from '../lib/toast';
-import { useFilmColor } from '../lib/useFilmColor';
-import { drawYearCard, yearSummary } from '../lib/yearCard';
-import { Loading, Notice } from './Basics';
+import { Notice } from './Basics';
 import { Bars, Columns } from './Charts';
-import { Dialog } from './Dialog';
+import { YearBand } from './YearBand';
 
 const MONTH = new Intl.DateTimeFormat('tr-TR', { month: 'short' });
 const MONTH_LONG = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' });
-
-const YearDialog = ({ summary, name, color, onClose }) => {
-  const [card, setCard] = useState(null);
-  const [failed, setFailed] = useState(false);
-  const file = card && new File([card.blob], `flixary-${summary.year}.png`, { type: 'image/png' });
-  const canShare = !!file && navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches;
-
-  useEffect(() => {
-    let url = null;
-    let active = true;
-    drawYearCard(summary, { name, color }).then((blob) => {
-      if (!active) return;
-      url = URL.createObjectURL(blob);
-      setCard({ blob, url });
-    }, (error) => {
-      console.error('Yıl özeti hazırlanamadı:', error);
-      if (active) setFailed(true);
-    });
-    return () => { active = false; if (url) URL.revokeObjectURL(url); };
-    // Pencere açıldığı andaki verilerle bir kez çizilir.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const shareCard = async () => {
-    try { await navigator.share({ files: [file] }); } catch (error) {
-      if (error.name !== 'AbortError') showToast('Paylaşılamadı. Görseli indirip paylaşabilirsin.', 'error');
-    }
-  };
-
-  return (
-    <Dialog
-      title={`${summary.year} özetin`}
-      size="small"
-      onClose={onClose}
-      footer={card && (
-        <>
-          <a className="button button-quiet push" href={card.url} download={file.name}><LuDownload /> İndir</a>
-          {canShare && <button type="button" className="button button-primary" onClick={shareCard}><LuShare2 /> Paylaş</button>}
-        </>
-      )}
-    >
-      {failed && <p>Görsel hazırlanamadı. Bağlantını kontrol edip pencereyi yeniden aç.</p>}
-      {!card && !failed && <Loading label="Görsel hazırlanıyor" />}
-      {card && <img className="year-card" src={card.url} alt={`${summary.year} yılında ${summary.count} yapım bitirdin`} />}
-    </Dialog>
-  );
-};
-
-const YearBand = ({ entries, name }) => {
-  const [open, setOpen] = useState(false);
-  const now = new Date();
-  const summary = yearSummary(entries, now.getFullYear());
-  const color = useFilmColor(summary.best[0]?.poster);
-  if (summary.count < 3) return null;
-  return (
-    <>
-      <section className="year-band" style={{ '--fh': color?.h ?? 0, '--fc': color?.c ?? 0 }}>
-        <h2>{summary.year}</h2>
-        <p>
-          {`Bu yıl ${summary.count} yapım bitirdin.`}
-          {summary.best[0]?.userRating > 0 && ` En yüksek puanı ${summary.best[0].title} aldı.`}
-        </p>
-        <button type="button" className="button button-primary" onClick={() => setOpen(true)} disabled={!color}>Yıl özetini gör</button>
-      </section>
-      {open && <YearDialog summary={summary} name={name} color={color} onClose={() => setOpen(false)} />}
-    </>
-  );
-};
 
 export const Stats = ({ entries, own, name }) => {
   const [asTable, setAsTable] = useState(false);

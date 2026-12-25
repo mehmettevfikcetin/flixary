@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { safeImage } from '../lib/images';
+import { readStyle } from '../lib/profileStyle';
 import { imageUrl } from '../lib/tmdb';
 
 /** Görseli olmayan ya da yüklenemeyen yapımda adı gösterir. */
@@ -27,21 +29,26 @@ export const Poster = ({ path, title, size = 'w342', eager = false, sizes }) => 
 export const Avatar = ({ user, size = 40 }) => {
   const [failed, setFailed] = useState(null);
   const name = user?.displayName || 'Kullanıcı';
-  return user?.photoURL && failed !== user.photoURL ? (
+  const { frame } = readStyle(user);
+  // Özel görsel açılmazsa Google fotoğrafına, o da açılmazsa harfe düşer.
+  const custom = safeImage(user?.avatarURL);
+  const photo = [custom, user?.photoURL].find((src) => src && !failed?.includes(src));
+  const face = photo ? (
     <img
       className="avatar"
-      src={user.photoURL}
+      src={photo}
       alt=""
       width={size}
       height={size}
       referrerPolicy="no-referrer"
-      onError={() => setFailed(user.photoURL)}
+      onError={() => setFailed((all) => [...(all ?? []), photo])}
     />
   ) : (
     <span className="avatar avatar-letter" style={{ width: size, height: size, fontSize: size * 0.45 }} aria-hidden="true">
       {name.charAt(0).toLocaleUpperCase('tr-TR')}
     </span>
   );
+  return frame ? <span className="framed" data-frame={frame} style={{ '--size': `${size}px` }}>{face}</span> : face;
 };
 
 /**

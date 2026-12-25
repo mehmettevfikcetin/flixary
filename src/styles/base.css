@@ -65,6 +65,9 @@
 .list-top,
 .year-band,
 .pick-stage,
+.story,
+.profile-head,
+.effect-picker button > span,
 :root[data-flood='on'] .topbar {
   color-scheme: dark;
   /* Kendi rengini taşıyan alanlar için yeniden hesaplanır. */

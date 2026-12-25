@@ -13,6 +13,7 @@ import { UiProvider } from './state/UiProvider';
 
 const Calendar = lazy(() => import('./pages/Calendar'));
 const Community = lazy(() => import('./pages/Community'));
+const Customize = lazy(() => import('./pages/Customize'));
 const Detail = lazy(() => import('./pages/Detail'));
 const Discover = lazy(() => import('./pages/Discover'));
 const ListDetail = lazy(() => import('./pages/ListDetail'));
@@ -100,6 +101,7 @@ const Pages = () => {
               <Route path="/profile" element={<MyProfile tab="archive" />} />
               <Route path="/lists" element={<MyProfile tab="lists" />} />
               <Route path="/stats" element={<MyProfile tab="stats" />} />
+              <Route path="/customize" element={<Customize />} />
               <Route path="/settings" element={<Settings />} />
             </Route>
             <Route path="*" element={<NotFound />} />
