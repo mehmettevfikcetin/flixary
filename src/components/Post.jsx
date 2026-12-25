@@ -160,8 +160,12 @@ const PostMenu = ({ post, person, onRemoved }) => {
     } catch (error) { failed('Gönderi silinemedi.', error); }
   };
   const report = async () => {
-    // İkinci bildirim kurallara takılır; kullanıcı için sonuç aynıdır.
-    await reportPost(user.uid, post.id).catch(() => {});
+    try {
+      await reportPost(user.uid, post.id);
+    } catch (error) {
+      // Aynı gönderiyi ikinci kez bildirmek kurallara takılır; kullanıcı için sonuç aynıdır.
+      if (error.code !== 'permission-denied') { failed('Bildirim gönderilemedi.', error); return; }
+    }
     showToast('Bildirdin. Gönderi incelenecek.');
   };
   return (

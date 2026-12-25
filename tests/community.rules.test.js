@@ -161,6 +161,17 @@ describe('yanıt', () => {
     batch.delete(doc(db, `posts/${POST}`));
     await assertSucceeds(batch.commit());
   });
+
+  it('çok yanıtlı gönderi de tek işlemde silinir', async () => {
+    const ids = Array.from({ length: 100 }, (_, i) => `r${i}`);
+    await seed((db) => Promise.all(ids.map((id, i) =>
+      setDoc(doc(db, `posts/${POST}/replies/${id}`), { uid: `kisi${i}`, text: 'x', createdAt: new Date() }))));
+    const db = as('ada');
+    const batch = writeBatch(db);
+    ids.forEach((id) => batch.delete(doc(db, `posts/${POST}/replies/${id}`)));
+    batch.delete(doc(db, `posts/${POST}`));
+    await assertSucceeds(batch.commit());
+  });
 });
 
 describe('bildirimler', () => {
