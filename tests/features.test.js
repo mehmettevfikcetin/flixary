@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import handler from '../api/imdb';
+import episodesHandler from '../api/imdb-episodes';
 import { actionPhrase, activityFrom, groupFeed, mergeActivity, newPostId, slimTitle, titleKey } from '../src/lib/activity';
 import { computeBadges } from '../src/lib/badges';
 import { extremes, shapeSeasons, tierOf } from '../src/lib/episodeScores';
@@ -168,14 +169,14 @@ describe('bölüm puanları', () => {
 });
 
 describe('IMDb işlevi', () => {
-  const call = async (query) => {
+  const call = async (query, run = handler) => {
     const result = { headers: {} };
     const response = {
       setHeader: (k, v) => { result.headers[k.toLowerCase()] = v; return response; },
       status: (code) => { result.status = code; return response; },
       json: (body) => { result.body = body; result.status ??= 200; return response; },
     };
-    await handler({ method: 'GET', query }, response);
+    await run({ method: 'GET', query }, response);
     return result;
   };
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
@@ -197,5 +198,35 @@ describe('IMDb işlevi', () => {
     const result = await call({ id: 'tt0903747' });
     expect(result.body).toMatchObject({ rating: 9.5, votes: 2345678 });
     expect(JSON.stringify(result)).not.toContain('gizli-anahtar');
+  });
+
+  const season = (n, total = 3) => ({
+    Response: 'True', Season: String(n), totalSeasons: String(total),
+    Episodes: [{ Title: 'Pilot', Released: '2008-01-20', Episode: '1', imdbRating: '9.0', imdbID: 'tt0959621' }, { Title: 'Yeni', Released: 'N/A', Episode: '2', imdbRating: 'N/A', imdbID: 'tt0959622' }],
+  });
+  const answer = (reply) => vi.fn(async (url) => ({ ok: true, json: async () => reply(Number(new URL(url).searchParams.get('Season'))) }));
+
+  it('bütün sezonların bölüm puanlarını toplar, eksik sezonu atlar', async () => {
+    vi.stubEnv('OMDB_API_KEY', 'gizli-anahtar');
+    vi.stubGlobal('fetch', answer((n) => (n === 2 ? { Response: 'False', Error: 'Series or season not found!' } : season(n))));
+    const { status, body, headers } = await call({ id: 'tt0903747' }, episodesHandler);
+    expect(status).toBe(200);
+    expect(body.seasons.map((s) => s.number)).toEqual([1, 3]);
+    expect(body.seasons[0].episodes).toEqual([
+      { id: 'tt0959621', number: 1, title: 'Pilot', date: '2008-01-20', rating: 9 },
+      { id: 'tt0959622', number: 2, title: 'Yeni', date: null, rating: null },
+    ]);
+    expect(headers['cache-control']).toContain('s-maxage=604800');
+    expect(JSON.stringify(body)).not.toContain('gizli-anahtar');
+  });
+  it('günlük sınır dolunca hatayı uzun süre saklamaz', async () => {
+    vi.stubEnv('OMDB_API_KEY', 'x');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', answer(() => ({ Response: 'False', Error: 'Request limit reached!' })));
+    const { status, headers } = await call({ id: 'tt0903747' }, episodesHandler);
+    expect(status).toBe(502);
+    expect(headers['cache-control']).toBe('public, s-maxage=60');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect((await call({ id: 'x' }, episodesHandler)).status).toBe(400);
   });
 });
