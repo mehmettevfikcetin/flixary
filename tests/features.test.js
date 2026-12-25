@@ -277,6 +277,17 @@ describe('IMDb işlevi', () => {
     expect(headers['cache-control']).toContain('s-maxage=604800');
     expect(JSON.stringify(body)).not.toContain('gizli-anahtar');
   });
+  it('takılan isteği yeniden dener, geçersiz anahtarda ısrar etmez', async () => {
+    vi.stubEnv('OMDB_API_KEY', 'x');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const good = { ok: true, status: 200, json: async () => ({ Response: 'True', imdbRating: '9.5', imdbVotes: '10' }) };
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce({ ok: false, status: 503 }).mockResolvedValue(good));
+    expect((await call({ id: 'tt0903747' })).body.rating).toBe(9.5);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401 }));
+    expect((await call({ id: 'tt0903747' })).status).toBe(502);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
   it('günlük sınır dolunca hatayı uzun süre saklamaz', async () => {
     vi.stubEnv('OMDB_API_KEY', 'x');
     vi.spyOn(console, 'error').mockImplementation(() => {});

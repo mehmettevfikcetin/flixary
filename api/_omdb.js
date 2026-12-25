@@ -9,10 +9,26 @@ export const number = (text) => {
   return Number.isFinite(value) && value > 0 ? value : null;
 };
 
+/** OMDb arada bir takılıyor; takılan isteği beklemek yerine yenisi gönderilir. */
+const TRIES = [3000, 4000, 7000];
+
+const ask = async (url) => {
+  for (const [i, patience] of TRIES.entries()) {
+    try {
+      const answer = await fetch(url, { signal: AbortSignal.timeout(patience) });
+      // 401: anahtar geçersiz ya da günlük sınır dolmuş; yeniden denemek kotayı boşa harcar.
+      if (answer.ok || answer.status < 500 || i === TRIES.length - 1) return answer;
+    } catch (error) {
+      if (i === TRIES.length - 1) throw error;
+    }
+  }
+  return null;
+};
+
 /** Kayıt yoksa null döner; bağlantı, anahtar ve sınır sorunlarında hata verir. */
 export const omdb = async (params) => {
   const query = new URLSearchParams({ ...params, apikey: process.env.OMDB_API_KEY });
-  const answer = await fetch(`https://www.omdbapi.com/?${query}`, { signal: AbortSignal.timeout(6000) });
+  const answer = await ask(`https://www.omdbapi.com/?${query}`);
   if (!answer.ok) throw new Error(`OMDb ${answer.status}`);
   const data = await answer.json();
   if (data.Response !== 'False') return data;

@@ -110,9 +110,9 @@ const EpisodeGraph = ({ show }) => {
   if (error) return <LoadError what="Bölüm puanları" onRetry={retry} />;
   if (!data) return <Loading />;
 
-  const imdb = imdbCoverage(data);
+  const imdb = imdbCoverage(data.seasons);
   const source = wanted ?? (imdb.enough ? 'imdb' : 'tmdb');
-  const seasons = scoreBy(data, source);
+  const seasons = scoreBy(data.seasons, source);
   if (!seasons.length) return <p className="muted">Bu dizinin bölümlerine henüz puan verilmemiş.</p>;
 
   const { best, worst } = extremes(seasons, source);
@@ -144,6 +144,9 @@ const EpisodeGraph = ({ show }) => {
           {source === 'tmdb' && wanted === null && imdb.found > 0 && ` IMDb puanlarının yalnızca ${imdb.found} tanesine ulaşılabildiği için harita TMDB ile açıldı.`}
           {' '}Bir kareye dokununca bölümün ayrıntısı açılır.
         </p>
+        {data.imdbFailed && (
+          <p className="hint">IMDb puanları şu anda alınamadı. <button type="button" className="text-button" onClick={retry}>Yeniden dene</button></p>
+        )}
       </div>
       <aside className="score-side"><EpisodeCard key={episodeKey(selected)} episode={selected} /></aside>
       {sheet && <Dialog title={code(selected)} size="small" onClose={() => setSheet(false)}><EpisodeCard episode={selected} /></Dialog>}

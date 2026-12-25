@@ -21,6 +21,6 @@ const ask = async (path, signal, useful) => {
 /** { rating, votes } ya da null. */
 export const fetchImdb = (id, signal) => ask(`/api/imdb?id=${id}`, signal, (data) => data.rating);
 
-/** Dizinin sezonları: [{ number, episodes: [{ id, number, title, date, rating }] }] ya da null. */
+/** Dizinin sezonları: [{ number, episodes: [{ id, number, title, date, rating }] }]. Alınamazsa null. */
 export const fetchImdbSeasons = async (id, signal) =>
-  (await ask(`/api/imdb-episodes?id=${id}`, signal, (data) => data.seasons?.length))?.seasons ?? null;
+  (await ask(`/api/imdb-episodes?id=${id}`, signal, (data) => data.seasons))?.seasons ?? null;

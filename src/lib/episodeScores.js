@@ -158,6 +158,7 @@ const inTime = (promise) => Promise.race([
   promise, new Promise((resolve) => { setTimeout(resolve, PATIENCE, null); }),
 ]);
 
+/** imdbFailed: IMDb puanları şu an alınamadı; hiç olmamasından farklıdır. */
 export const fetchEpisodeScores = async (show, signal) => {
   const numbers = regularSeasons(show.seasons).map((s) => s.season_number);
   const groups = [];
@@ -165,8 +166,9 @@ export const fetchEpisodeScores = async (show, signal) => {
   const [parts, imdb] = await Promise.all([
     Promise.all(groups.map((group) =>
       tmdb(`/tv/${show.id}`, { append_to_response: group.map((n) => `season/${n}`).join(',') }, signal))),
-    show.imdbId ? inTime(fetchImdbSeasons(show.imdbId, signal)) : null,
+    show.imdbId ? inTime(fetchImdbSeasons(show.imdbId, signal)) : [],
   ]);
   const all = Object.assign({}, ...parts);
-  return matchImdb(shapeSeasons(numbers.map((n) => all[`season/${n}`]).filter(Boolean)), imdb);
+  const seasons = shapeSeasons(numbers.map((n) => all[`season/${n}`]).filter(Boolean));
+  return { seasons: matchImdb(seasons, imdb), imdbFailed: imdb === null };
 };
