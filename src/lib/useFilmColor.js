@@ -17,7 +17,8 @@ const read = (poster) => new Promise((resolve, reject) => {
     resolve(dominantColor(context.getImageData(0, 0, 24, 36).data));
   };
   image.onerror = reject;
-  image.src = imageUrl(poster, 'w92');
+  // Aynı adres sayfada düz resim olarak önbelleğe girmişse rengi okunamaz.
+  image.src = `${imageUrl(poster, 'w92')}?cors`;
 });
 
 /** Afiş rengini döndürür; hazır olana kadar null. */

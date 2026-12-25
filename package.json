@@ -9,8 +9,8 @@
     "emulators": "npx firebase-tools@14 emulators:start --project demo-flixary --only auth,firestore",
     "build": "vite build",
     "lint": "eslint .",
-    "test": "vitest run tests/lib.test.js tests/library.test.js",
-    "test:rules": "npx firebase-tools@14 emulators:exec --project demo-flixary --only firestore \"vitest run tests/firestore.rules.test.js\"",
+    "test": "vitest run tests/lib.test.js tests/library.test.js tests/features.test.js",
+    "test:rules": "npx firebase-tools@14 emulators:exec --project demo-flixary --only firestore \"vitest run tests/firestore.rules.test.js tests/community.rules.test.js\"",
     "preview": "vite preview",
     "seed": "node scripts/seed-emulator.mjs"
   },

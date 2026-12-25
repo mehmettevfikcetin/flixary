@@ -95,7 +95,7 @@ export const Composer = ({ title: fixed = null, topic = '', placeholder = 'Ne iz
   }
   const me = { displayName: user.displayName, photoURL: user.photoURL, ...profile };
   return (
-    <form className={`composer ${active || text || title ? 'open' : ''}`} onSubmit={submit}>
+    <form className={`composer ${active || text || chosen ? 'open' : ''}`} onSubmit={submit}>
       <Avatar user={me} size={44} />
       <div>
         <textarea

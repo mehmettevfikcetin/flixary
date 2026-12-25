@@ -11,6 +11,7 @@ import { ListCards } from '../components/ListCards';
 import { ProfileHeader } from '../components/ProfileHeader';
 import { ProfileNotes } from '../components/ProfileNotes';
 import { Stats } from '../components/Stats';
+import { Tabs } from '../components/Tabs';
 import { compareTaste } from '../lib/stats';
 import { showToast } from '../lib/toast';
 import { useAsync } from '../lib/useAsync';
@@ -94,16 +95,6 @@ const View = ({ tab, uid, entries, lists, own, name }) => {
   return <Archive entries={entries} own={own} />;
 };
 
-const Tabs = ({ tabs }) => (
-  <nav className="tabs" aria-label="Profil bölümleri">
-    {tabs.map((t) => (
-      <Link key={t.to} to={t.to} aria-current={t.active ? 'page' : undefined} state={{ keepScroll: true }}>
-        {t.label}{t.count !== undefined && <span className="count">{t.count}</span>}
-      </Link>
-    ))}
-  </nav>
-);
-
 /** Giriş yapan kullanıcının canlı verisi: /profile, /lists, /stats */
 export const MyProfile = ({ tab = 'archive' }) => {
   const { user } = useAuth();
@@ -117,6 +108,7 @@ export const MyProfile = ({ tab = 'archive' }) => {
       <Header profile={profile} entries={entries} own />
       <div className="page profile-page">
         <Tabs
+          label="Profil bölümleri"
           tabs={[
             { to: '/profile', label: 'Arşiv', count: entries.length, active: tab === 'archive' },
             { to: '/lists', label: 'Listeler', count: lists.length, active: tab === 'lists' },
@@ -183,6 +175,7 @@ export const UserProfile = () => {
         ) : (
           <>
             <Tabs
+              label="Profil bölümleri"
               tabs={[
                 { to: base, label: 'Arşiv', count: entries.length, active: tab === 'archive' },
                 { to: `${base}?tab=lists`, label: 'Listeler', count: lists.length, active: tab === 'lists' },

@@ -6,6 +6,7 @@ import { LoadError, Loading, Notice, Poster, UserRow } from '../components/Basic
 import { Composer } from '../components/Composer';
 import { Feed } from '../components/Feed';
 import { FollowButton } from '../components/FollowButton';
+import { Tabs } from '../components/Tabs';
 import { useFeed } from '../lib/feed';
 import { weeklyQuestion } from '../lib/questions';
 import { imageUrl } from '../lib/tmdb';
@@ -157,11 +158,10 @@ const Community = () => {
       <Question question={question} onAnswer={answer} />
       <div className="page commons-grid">
         <div className="commons-main">
-          <nav className="tabs" aria-label="Topluluk bölümleri">
-            {TABS.map(([id, label]) => (
-              <Link key={id} to={id === 'all' ? '/users' : `/users?tab=${id}`} state={{ keepScroll: true }} aria-current={tab === id ? 'page' : undefined}>{label}</Link>
-            ))}
-          </nav>
+          <Tabs
+            label="Topluluk bölümleri"
+            tabs={TABS.map(([id, label]) => ({ to: id === 'all' ? '/users' : `/users?tab=${id}`, label, active: tab === id }))}
+          />
           {tab === 'people' ? <People /> : (
             <Composer
               key={tab === 'question' ? 'question' : 'free'}

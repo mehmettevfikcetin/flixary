@@ -59,7 +59,7 @@ export const actionPhrase = ({ action, progress, title }) => {
   if (action === 'rated') return film ? 'filmine puan verdi' : 'dizisine puan verdi';
   if (action === 'progress' && progress) {
     const [from, to] = progress;
-    return from === to ? `dizisinin ${to}. bölümünü izledi` : `dizisinin ${from}–${to}. bölümlerini izledi`;
+    return from === to ? `dizisinin ${to}. bölümünü izledi` : `dizisinin ${from}\u2060–\u2060${to}. bölümlerini izledi`;
   }
   return '';
 };

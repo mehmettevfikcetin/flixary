@@ -219,7 +219,7 @@ const Activity = ({ posts, person }) => {
   }
   return (
     <p className="post-line">
-      <PersonName person={person} />{' '}
+      <PersonName person={person} />,{' '}
       <Link to={`/${post.title.type}/${post.title.id}`}>{post.title.title}</Link>{' '}
       {actionPhrase(post)}{post.rating > 0 && post.action === 'completed' && <>, <strong>{formatRating(post.rating)}</strong> verdi</>}
       {post.rating > 0 && post.action === 'rated' && <>: <strong>{formatRating(post.rating)}</strong></>}. <When post={post} />

@@ -42,7 +42,7 @@ const fitText = (ctx, text, width) => {
 /** Paylaşılabilir 1080×1920 görsel üretir. */
 export const drawYearCard = async (summary, { name, color }) => {
   await Promise.all([document.fonts.load(`800 100px ${DISPLAY}`), document.fonts.load(`500 40px ${TEXT}`)]);
-  const posters = await Promise.all(summary.best.map((e) => loadImage(imageUrl(e.poster, 'w500'))));
+  const posters = await Promise.all(summary.best.map((e) => loadImage(`${imageUrl(e.poster, 'w500')}?cors`)));
 
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;

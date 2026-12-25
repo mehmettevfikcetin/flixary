@@ -29,7 +29,7 @@ export const Poster = ({ path, title, size = 'w342', eager = false, sizes }) => 
 export const Avatar = ({ user, size = 40 }) => {
   const [failed, setFailed] = useState(null);
   const name = user?.displayName || 'Kullanıcı';
-  const { frame } = readStyle(user);
+  const { frame, hue } = readStyle(user);
   // Özel görsel açılmazsa Google fotoğrafına, o da açılmazsa harfe düşer.
   const custom = safeImage(user?.avatarURL);
   const photo = [custom, user?.photoURL].find((src) => src && !failed?.includes(src));
@@ -48,7 +48,7 @@ export const Avatar = ({ user, size = 40 }) => {
       {name.charAt(0).toLocaleUpperCase('tr-TR')}
     </span>
   );
-  return frame ? <span className="framed" data-frame={frame} style={{ '--size': `${size}px` }}>{face}</span> : face;
+  return frame ? <span className="framed" data-frame={frame} style={{ '--size': `${size}px`, ...(hue !== null && { '--fh': hue }) }}>{face}</span> : face;
 };
 
 /**

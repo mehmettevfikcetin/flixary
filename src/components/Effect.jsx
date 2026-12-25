@@ -84,8 +84,12 @@ const KINDS = {
       beam.addColorStop(0, `rgb(255 247 222 / ${flicker * 2})`);
       beam.addColorStop(0.55, `rgb(255 244 214 / ${flicker * 0.6})`);
       beam.addColorStop(1, 'rgb(255 244 214 / 0)');
-      c.globalAlpha = 1; c.fillStyle = beam;
-      c.beginPath(); c.moveTo(w + 4, -h * 0.02); c.lineTo(-w * 0.06, h * 0.12); c.lineTo(w * 0.3, h * 1.3); c.lineTo(w + 4, h * 0.06); c.fill();
+      c.fillStyle = beam;
+      for (let i = 0; i < 7; i += 1) {
+        const s = i * 0.035;
+        c.globalAlpha = 0.2;
+        c.beginPath(); c.moveTo(w + 4, -h * 0.02); c.lineTo(-w * 0.1, h * (0.02 + s * 2)); c.lineTo(w * (0.36 - s), h * 1.4); c.lineTo(w + 4, h * 0.05); c.fill();
+      }
     },
     draw: (c, p, t) => { c.globalAlpha = 0.25 + 0.5 * Math.abs(Math.sin(t + p.s)); c.fillStyle = '#fff6da'; c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.fill(); },
   },
