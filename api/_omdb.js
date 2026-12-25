@@ -9,10 +9,6 @@ export const number = (text) => {
   return Number.isFinite(value) && value > 0 ? value : null;
 };
 
-/** Bazı kayıtlarda imdbRating boş, puan yalnızca Ratings içinde ("8.6/10") oluyor. */
-export const ratingOf = (data) => number(data?.imdbRating)
-  ?? number(data?.Ratings?.find((r) => r.Source === 'Internet Movie Database')?.Value?.split('/')[0]);
-
 /** Kayıt yoksa null döner; bağlantı, anahtar ve sınır sorunlarında hata verir. */
 export const omdb = async (params) => {
   const query = new URLSearchParams({ ...params, apikey: process.env.OMDB_API_KEY });

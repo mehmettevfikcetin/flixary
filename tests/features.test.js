@@ -3,7 +3,7 @@ import handler from '../api/imdb';
 import episodesHandler from '../api/imdb-episodes';
 import { actionPhrase, activityFrom, groupFeed, mergeActivity, newPostId, slimTitle, titleKey } from '../src/lib/activity';
 import { computeBadges } from '../src/lib/badges';
-import { extremes, shapeSeasons, tierOf } from '../src/lib/episodeScores';
+import { extremes, imdbCoverage, matchImdb, scoreBy, shapeSeasons, tierOf } from '../src/lib/episodeScores';
 import { formatAgo } from '../src/lib/format';
 import { safeImage, toImageLink } from '../src/lib/images';
 import { sharedPlans } from '../src/lib/library';
@@ -155,16 +155,74 @@ describe('bölüm puanları', () => {
   it('ekranda görünen puana göre kademe verir', () => {
     expect([tierOf(9.6), tierOf(8.96), tierOf(8.94), tierOf(4.9), tierOf(null)]).toEqual(['awesome', 'awesome', 'great', 'awful', 'none']);
   });
+  const raw = (number, episodes) => ({
+    season_number: number,
+    episodes: episodes.map(([date, score = 8, votes = 20], i) => ({ episode_number: i + 1, name: `T${number}.${i + 1}`, air_date: date, vote_average: score, vote_count: votes })),
+  });
+  const imdb = (number, episodes) => ({
+    number, episodes: episodes.map(([date, rating, n], i) => ({ id: `tt${number}${i + 1}`, number: n ?? i + 1, title: 'x', date, rating })),
+  });
+  const ratings = (seasons) => seasons.map((s) => s.episodes.map((e) => e.imdb));
+
   it('oyu olmayan bölümü ortalamaya katmaz, en iyi ve en zayıfı bulur', () => {
-    const episode = (n, score, votes = 20) => ({ episode_number: n, vote_average: score, vote_count: votes });
-    const seasons = shapeSeasons([
-      { season_number: 1, episodes: [episode(1, 8), episode(2, 6), episode(3, 0, 0)] },
-      { season_number: 2, episodes: [episode(1, 10, 1), episode(2, 9)] },
-      { season_number: 3, episodes: [episode(1, 0, 0)] },
-    ]);
+    const seasons = scoreBy(shapeSeasons([
+      raw(1, [['2020-01-01', 8], ['2020-01-08', 6], ['2020-01-15', 0, 0]]),
+      raw(2, [['2021-01-01', 10, 1], ['2021-01-08', 9]]),
+      raw(3, [['2022-01-01', 0, 0]]),
+    ]), 'tmdb');
     expect(seasons.map((s) => s.average)).toEqual([7, 9.5]);
     const { best, worst } = extremes(seasons);
     expect([best.score, worst.score]).toEqual([9, 6]);
+  });
+
+  it('IMDb puanı seçilince eksik bölüm TMDB puanını ödünç alır, ortalamaya katılmaz', () => {
+    const matched = matchImdb(
+      shapeSeasons([raw(1, [['2020-01-01', 7], ['2020-01-08', 7], ['2020-01-15', 7]])]),
+      [imdb(1, [['2020-01-01', 9], ['2020-01-08', null], ['2020-01-15', 8]])],
+    );
+    const [season] = scoreBy(matched, 'imdb');
+    expect(season.episodes.map((e) => [e.score, e.borrowed])).toEqual([[9, false], [7, true], [8, false]]);
+    expect(season.average).toBe(8.5);
+    expect(extremes([season], 'imdb')).toMatchObject({ best: { score: 9 }, worst: { score: 8 } });
+    expect(imdbCoverage(matched)).toEqual({ found: 2, total: 3, enough: true });
+    expect(imdbCoverage(matchImdb(matched, null)).total).toBe(3);
+  });
+
+  it('sezonları farklı bölünmüş diziyi sırayla eşler', () => {
+    const ours = shapeSeasons([raw(1, [['2020-01-01'], ['2020-01-08'], ['2020-01-15'], ['2020-01-22']])]);
+    const theirs = [imdb(2, [['2020-01-15', 7], ['2020-01-22', 6]]), imdb(1, [['2020-01-01', 9], ['2020-01-08', 8]])];
+    expect(ratings(matchImdb(ours, theirs))).toEqual([[9, 8, 7, 6]]);
+  });
+
+  it('sayısı tutan ama başka döneme ait sezona kanmaz, tarihe bakar', () => {
+    const ours = shapeSeasons([raw(1, [['2020-10-01'], ['2020-10-08']]), raw(2, [['2021-12-05'], ['2021-12-12']]), raw(3, [['2023-04-09'], ['2023-04-16']])]);
+    const theirs = [imdb(1, [['2020-10-01', 7], ['2020-10-08', 7.5], ['2021-12-05', 9], ['2021-12-13', 9.5]]), imdb(2, [['2023-04-09', 6], ['2023-04-16', 6.5]]), imdb(3, [['2030-01-01', 1]])];
+    expect(ratings(matchImdb(ours, theirs))).toEqual([[7, 7.5], [9, 9.5], [6, 6.5]]);
+  });
+
+  it('başka ülkenin yayın tarihi yazılmış sezonu da bulur', () => {
+    const ours = shapeSeasons([raw(1, [['2010-07-25'], ['2010-08-01']]), raw(2, [['2012-01-01'], ['2012-01-08'], ['2012-01-15']])]);
+    const theirs = [imdb(1, [['2010-10-24', 9], ['2010-10-31', 8]]), imdb(2, [['2012-01-04', 7], ['2012-01-11', 6]])];
+    expect(ratings(matchImdb(ours, theirs))).toEqual([[9, 8], [7, 6, null]]);
+  });
+
+  it('başka ülkenin tarihi komşu sezona denk gelse de puanlar karışmaz', () => {
+    // Doctor Who: IMDb'de 1. sezon, Amerika'da 2. sezonla aynı aylarda yayınlanmış görünüyor.
+    const ours = shapeSeasons([
+      raw(1, [['2005-03-26'], ['2005-04-02'], ['2005-04-09'], ['2005-04-16']]),
+      raw(2, [['2006-04-15'], ['2006-04-22'], ['2006-04-29']]),
+    ]);
+    const theirs = [
+      imdb(1, [['2006-04-07', 9], ['2006-04-14', 8.7], ['2006-04-21', 7], ['2006-05-26', 6]]),
+      imdb(2, [['2006-09-29', 7.4], ['2006-10-06', 7.5]]),
+    ];
+    expect(ratings(matchImdb(ours, theirs))).toEqual([[9, 8.7, 7, 6], [null, null, null]]);
+  });
+
+  it('IMDb iki parçalı bölümü ayrı sayınca sonrakiler kaymaz; pilot bölüm sayılmaz', () => {
+    const ours = shapeSeasons([raw(1, [['2009-10-01'], ['2009-10-08'], ['2009-10-15']])]);
+    const theirs = [imdb(1, [['2008-01-01', 3, 0], ['2009-10-01', 8, 1], ['2009-10-08', 9.4, 2], ['2009-10-08', 9.3, 3], ['2009-10-15', 7, 4]])];
+    expect(ratings(matchImdb(ours, theirs))).toEqual([[8, 9.4, 7]]);
   });
 });
 

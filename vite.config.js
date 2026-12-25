@@ -3,6 +3,8 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react()],
+  // Sunucu işlevleri Vercel'de çalışır; yerelde canlıdaki yanıtları kullanılır.
+  server: { proxy: { '/api': { target: 'https://flixary.vercel.app', changeOrigin: true } } },
   build: {
     rollupOptions: {
       output: {

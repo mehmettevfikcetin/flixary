@@ -3624,6 +3624,35 @@ input:is(.hue-range, .plain-range)::-moz-range-thumb {
   font-variant-numeric: tabular-nums;
 }
 
+.score-cell.borrowed {
+  border: 2px solid var(--tier);
+  background: none;
+  color: var(--ink);
+}
+
+.score-main > .segments {
+  margin: 0;
+  padding: 0;
+}
+
+.episode-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.episode-sources > :is(a, span) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.episode-sources .muted {
+  font-weight: 400;
+}
+
 button.score-cell {
   animation: score-in 0.28s var(--d) ease-out both;
   transition: scale 0.12s;
@@ -3667,6 +3696,11 @@ button.score-cell:hover {
   height: 14px;
   border-radius: 3px;
   background: var(--tier);
+}
+
+.score-legend .borrowed {
+  border: 2px solid var(--ink-2);
+  background: none;
 }
 
 .score-blocks {

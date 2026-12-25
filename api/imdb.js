@@ -1,4 +1,4 @@
-import { BRIEF, IMDB_ID, number, omdb, ratingOf, SHORT, WEEK } from './_omdb.js';
+import { BRIEF, IMDB_ID, number, omdb, SHORT, WEEK } from './_omdb.js';
 
 /**
  * Bir yapımın IMDb puanı. Vercel'de OMDB_API_KEY tanımlı değilse puan yerine
@@ -18,7 +18,7 @@ export default async function handler(request, response) {
   try {
     const data = await omdb({ i: id });
     response.setHeader('Cache-Control', WEEK);
-    response.status(200).json({ rating: ratingOf(data), votes: number(data?.imdbVotes) });
+    response.status(200).json({ rating: number(data?.imdbRating), votes: number(data?.imdbVotes) });
   } catch (error) {
     console.error('IMDb puanı alınamadı:', error.message);
     response.setHeader('Cache-Control', BRIEF);
